@@ -6,6 +6,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 export { THREE };
+// --- Safari compatibility ---
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this; };
+}
+// show any runtime error on screen instead of silently freezing (helps on iPad where there's no console)
+let _errShown = 0;
+function showErr(msg) { if (_errShown++ > 2) return; const d = document.getElementById('err'); if (d) { d.style.display = 'block'; d.textContent += (d.textContent ? '\n' : '') + msg; } }
+addEventListener('error', e => showErr('Error: ' + (e.message || e.error) + (e.lineno ? ' @' + e.lineno + ':' + e.colno : '')));
+addEventListener('unhandledrejection', e => showErr('Error: ' + (e.reason && e.reason.message || e.reason)));
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const rint = (a, b) => Math.floor(rand(a, b + 1));
 export const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -139,7 +148,8 @@ export const post = { composer: null, bloom: null, grade: null };
 export function setupPost() {
   const Q = G.Q;
   if (post.composer) { post.composer.dispose(); post.composer = null; }
-  if (!Q.grade) { renderer.toneMapping = THREE.ACESFilmicToneMapping; return; }
+  const ext = renderer.extensions; const hf = renderer.capabilities.isWebGL2 && (ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float'));
+  if (!Q.grade || !hf) { renderer.toneMapping = THREE.ACESFilmicToneMapping; resize(); return; }
   renderer.toneMapping = THREE.NoToneMapping;
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: IS_TOUCH ? 0 : 4 });
   const comp = new EffectComposer(renderer, rt);
@@ -158,8 +168,13 @@ export function setQuality(name) {
   setupPost();
   try { localStorage.setItem('qc_quality', name); } catch (e) { }
 }
+// viewport size that follows Safari's collapsing toolbars, rotation and split view
+export function viewSize() { const vv = window.visualViewport; return [Math.round(vv ? vv.width : innerWidth), Math.round(vv ? vv.height : innerHeight)]; }
+let _lastW = 0, _lastH = 0;
+export function checkResize() { const [w, h] = viewSize(); if (w !== _lastW || h !== _lastH) resize(); }
 export function resize() {
-  const w = innerWidth, h = innerHeight;
+  const [w, h] = viewSize(); _lastW = w; _lastH = h;
+  document.documentElement.style.setProperty('--vh', h + 'px'); document.documentElement.style.setProperty('--vw', w + 'px');
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   if (post.composer) {
@@ -167,7 +182,7 @@ export function resize() {
     if (post.bloom) post.bloom.resolution.set(w / 2, h / 2);
   }
 }
-addEventListener('resize', resize);
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 export const grade = { letterbox: 0, flash: 0, flashCol: new THREE.Color(1, 0, 0) };
 export function render() {
   if (post.composer) {

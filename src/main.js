@@ -1,4 +1,4 @@
-import { THREE, G, $, scene, camera, renderer, render, updateSky, setQuality, resize, IS_TOUCH, QUALITY, rand, rint, pick, clamp, hypot, grade } from './core.js';
+import { THREE, G, $, scene, camera, renderer, render, updateSky, setQuality, resize, checkResize, IS_TOUCH, QUALITY, rand, rint, pick, clamp, hypot, grade } from './core.js';
 // tiny event bus used by every module
 const _ev = {}; G.events = { on(n, f) { (_ev[n] = _ev[n] || []).push(f); }, off(n, f) { _ev[n] = (_ev[n] || []).filter(x => x !== f); }, emit(n, d) { for (const f of _ev[n] || []) f(d); } };
 
@@ -51,7 +51,6 @@ async function boot() {
 function markQ() { for (const b of document.querySelectorAll('[data-q]')) b.classList.toggle('sel', b.dataset.q === G.qualityName); }
 function startGame(saved) {
   initAudio(); $('title').classList.remove('show'); G.started = true; G.paused = false;
-  if (IS_TOUCH) { try { document.documentElement.requestFullscreen?.(); } catch (e) { } }
   if (saved) {
     applySave(saved); const s = W.pois.safehouse.door; player.respawn(s); refreshContacts(); toast('Welcome back to the Queen City.');
   } else {
@@ -167,7 +166,10 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
-  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  checkResize();
+  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (G.started && !G.paused && !G.cutscene) { G.slow = G.fps < 24 ? (G.slow || 0) + 1 : 0;
+      if (G.slow >= 6 && G.qualityName !== 'low') { const nq = G.qualityName === 'high' ? 'medium' : 'low'; setQuality(nq); markQ(); toast('Graphics lowered to ' + nq.toUpperCase() + ' for smoother play', 3); G.slow = 0; } } }
   if (G.started && !G.paused && !G.menu) {
     if (took('pause')) { if (!G.cutscene) { pause(); endFrame(); render(); return; } else I.pressed.add('skip'); }
     if (took('map')) { pause(); document.querySelector('[data-tab=map]').click(); }
@@ -182,6 +184,7 @@ function frame(now) {
     updatePolice(dt);
     updateProjectiles(dt); updatePickups(dt, G.time);
     if (G.cutscene) G.cutscene.tick(dt);
+    $('skiphint').style.opacity = G.cutscene ? 0.8 : 0;
     updateStory(dt); services(dt);
     updateTrain(dt);
     const p = player.pos();
