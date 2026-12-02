@@ -50,7 +50,7 @@ export function teleport(id) {
 }
 export function toggleSandbox(force) {
   open = force ?? !open; $('sandbox').classList.toggle('show', open); G.menu = open || wheelOpen;
-  if (open) { buildSandbox(); if (document.pointerLockElement) document.exitPointerLock(); }
+  if (open) { buildSandbox(); sbSel = 0; markSb(); if (document.pointerLockElement) document.exitPointerLock(); }
 }
 function close() { toggleSandbox(false); }
 $('sbclose').onclick = (e) => { e.stopPropagation(); close(); };
@@ -72,9 +72,38 @@ export function toggleWheel(force) {
     b.onclick = (e) => { e.stopPropagation(); if (!armed) return; if (!own) { toast('Unlock in the Sandbox menu or buy it at Lock & Load'); return; } P.select(name); sfx('reload'); toggleWheel(false); };
     ring.appendChild(b);
   });
-  $('wheelcenter').innerHTML = `<b>${WEAPONS[P.cur].name}</b><small>tap a weapon</small>`;
+  wSel = Math.max(0, ORDER.indexOf(P.cur)); markWheel();
 }
 $('wheel').addEventListener('pointerdown', () => { armed = true; });
 $('wheel').addEventListener('click', () => { if (armed) toggleWheel(false); });
 $('wheelcenter').addEventListener('click', (e) => { e.stopPropagation(); if (armed) toggleWheel(false); });
 export const ui = { get open() { return open || wheelOpen; } };
+
+// ---------------- keyboard navigation (iPad keyboard, no mouse) ----------------
+let wSel = 0, sbSel = 0;
+function wheelSlots() { return [...document.querySelectorAll('#wheelring .wslot')]; }
+function markWheel() { const sl = wheelSlots(); sl.forEach((b, i) => b.classList.toggle('kbsel', i === wSel)); const n = ORDER[wSel]; $('wheelcenter').innerHTML = `<b>${WEAPONS[n].name}</b><small>${G.player.weapons[n] ? 'Enter to equip' : 'locked'}</small>`; }
+function markSb() { const b = [...document.querySelectorAll('#sbbody .sbbtn')]; b.forEach((x, i) => x.classList.toggle('kbsel', i === sbSel)); b[sbSel] && b[sbSel].scrollIntoView({ block: 'nearest' }); }
+addEventListener('keydown', e => {
+  if (wheelOpen) {
+    const n = ORDER.length;
+    if (['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS', 'KeyE'].includes(e.code)) { wSel = (wSel + 1) % n; markWheel(); e.preventDefault(); }
+    else if (['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW', 'KeyQ'].includes(e.code)) { wSel = (wSel - 1 + n) % n; markWheel(); e.preventDefault(); }
+    else if (['Enter', 'Space', 'KeyJ'].includes(e.code)) { const w = ORDER[wSel]; if (G.player.weapons[w]) { G.player.select(w); sfx('reload'); } toggleWheel(false); e.preventDefault(); }
+    else if (e.code === 'Escape') { toggleWheel(false); e.preventDefault(); }
+    return;
+  }
+  if (open) {
+    const b = [...document.querySelectorAll('#sbbody .sbbtn')]; if (!b.length) return;
+    const cols = Math.max(1, Math.round($('sbbody').clientWidth / (b[0].offsetWidth + 8)));
+    if (e.code === 'ArrowRight') sbSel = Math.min(b.length - 1, sbSel + 1);
+    else if (e.code === 'ArrowLeft') sbSel = Math.max(0, sbSel - 1);
+    else if (e.code === 'ArrowDown') sbSel = Math.min(b.length - 1, sbSel + cols);
+    else if (e.code === 'ArrowUp') sbSel = Math.max(0, sbSel - cols);
+    else if (e.code === 'Enter' || e.code === 'Space') { b[sbSel].click(); }
+    else if (e.code === 'Escape' || e.code === 'KeyT') { close(); e.preventDefault(); return; }
+    else return;
+    e.preventDefault(); markSb();
+  }
+}, true);
+G.events && G.events.on && G.events.on('kbmode', () => {});

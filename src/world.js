@@ -3,7 +3,7 @@ import { makeTextures } from './textures.js';
 import MAP from './data/map.json';
 import { mergeVertices as mergeVerts } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const W = { map: MAP, colliders: [], grid: new Map(), blocks: [], nodes: [], edges: [], V: [], H: [], loops: [], pois: {}, anim: [] };
+export const W = { gantries: [], map: MAP, colliders: [], grid: new Map(), blocks: [], nodes: [], edges: [], V: [], H: [], loops: [], pois: {}, anim: [] };
 const CELL = 40;
 const SIDEWALK_Y = 0.15;
 let T;
@@ -134,7 +134,7 @@ let M;
 function makeMaterials() {
   const fac = (s, extra) => { const [map, em, nm] = s === 'store' ? T.store : T.facades[s]; return new THREE.MeshStandardMaterial(Object.assign({ map, emissiveMap: em, normalMap: nm, normalScale: new THREE.Vector2(0.9, 0.9), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }, extra)); };
   M = {
-    road: new THREE.MeshStandardMaterial({ map: T.asphalt, roughnessMap: T.asphaltRough, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85, metalness: 0.0 }),
+    road: new THREE.MeshStandardMaterial({ map: T.asphalt, roughnessMap: T.asphaltRough, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.95, metalness: 0.0, color: 0xd8d4cc, envMapIntensity: 0.25 }),
     store: fac('store', { roughness: 0.35, metalness: 0.2 }),
     concrete: new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.9 }),
     walk: new THREE.MeshStandardMaterial({ map: T.sidewalk, normalMap: T.sidewalkN, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.92, vertexColors: true }),
@@ -219,7 +219,9 @@ function buildRoads() {
       for (const q of [-hw * 0.36, -hw * 0.68, hw * 0.36, hw * 0.68]) off(q, 0, 0.15, WHT, true);
       // jersey barrier along the median
       const L = hypot(bx - ax, bz - az);
-      if (L > 6) { const cx = (ax + bx) / 2, cz = (az + bz) / 2, rot = Math.atan2(e.dx, e.dz); barrier.obox(cx, 0.45, cz, 0.6, 0.9, L, rot, col(0xb9b4ab)); }
+      if (L > 6) { const cx = (ax + bx) / 2, cz = (az + bz) / 2, rot = Math.atan2(e.dx, e.dz); barrier.obox(cx, 0.45, cz, 0.6, 0.9, L, rot, col(0xb9b4ab));
+        for (const sd of [-1, 1]) barrier.obox(cx + nx * sd * (hw + 0.2), 0.5, cz + nz * sd * (hw + 0.2), 0.5, 1.0, L, rot, col(0xc4bfb6));
+        if (L > 60 && Math.random() < 0.55) W.gantries.push({ x: cx, z: cz, rot, w: s.w, name: s.name }); }
     } else {
       off(-0.18, 0, 0.12, YEL); off(0.18, 0, 0.12, YEL);
       off(hw - 0.6, 0, 0.14, WHT); off(-hw + 0.6, 0, 0.14, WHT);
@@ -296,7 +298,7 @@ export function buildWorld() {
   for (const blk of W.blocks) buildBlock(blk);
   B.store.mesh(M.store); B.glass.mesh(M.glass); B.office.mesh(M.office); B.brick.mesh(M.brick); B.apartment.mesh(M.apartment);
   B.roof.mesh(M.roof); B.walk.mesh(M.walk, false).castShadow = false; B.solid.mesh(M.solid); B.metal.mesh(M.metal); B.emit.mesh(M.emit, false); B.grass.mesh(M.grass, false);
-  buildRails(); buildProps(); buildCharlotte(); buildTerrain();
+  buildRails(); buildProps(); buildCharlotte(); buildHighwaySigns(); buildClouds(); buildTerrain();
   W.ready = true;
 }
 
@@ -327,6 +329,12 @@ function buildBlock(b) {
   // pedestrian loop around block on the sidewalk
   if (!b.outside) W.loops.push({ blk: b, x0: b.x0 + 2, x1: b.x1 - 2, z0: b.z0 + 2, z1: b.z1 - 2 });
   streetTrees(b);
+  if (!b.outside && Math.random() < 0.55) { // concrete planters with hedges along the frontage
+    const hedge = col(0x3f6b33), conc = col(0xbab4aa), y0 = SIDEWALK_Y;
+    const runs = [];
+    if (b.edges.n) runs.push([lot.x0 + 3, lot.z0 - 0.9, lot.x1 - 3, lot.z0 - 0.3]); if (b.edges.s) runs.push([lot.x0 + 3, lot.z1 + 0.3, lot.x1 - 3, lot.z1 + 0.9]);
+    for (const [x0, z0, x1, z1] of runs) for (let x = x0; x < x1 - 4; x += 9) { const xe = Math.min(x + 6, x1); B.solid.box(x, xe, y0, y0 + 0.55, z0, z1, conc, { top: true, roof: B.solid, roofCol: col(0x4a3a2a) }); B.grass.box(x + 0.1, xe - 0.1, y0 + 0.55, y0 + 1.15, z0 + 0.05, z1 - 0.05, WHITE, { top: true, roof: B.grass }); }
+  }
   const c = b.claim;
   if (c) {
     if (c.kind === 'park') { parkLot(lot, c); b.park = true; return; }
@@ -716,6 +724,16 @@ function buildProps() {
     addCollider(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 8, 'pole');
   });
   poles.castShadow = true; scene.add(poles, heads);
+  {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#0a8fb0'); gr.addColorStop(1, '#0b2f5c'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+    g.fillStyle = '#ffffff'; g.beginPath(); const cx = 128, cy = 150; g.moveTo(cx - 60, cy + 40); g.lineTo(cx - 60, cy - 30); g.lineTo(cx - 30, cy); g.lineTo(cx, cy - 55); g.lineTo(cx + 30, cy); g.lineTo(cx + 60, cy - 30); g.lineTo(cx + 60, cy + 40); g.closePath(); g.fill();
+    g.save(); g.translate(128, 340); g.rotate(-Math.PI / 2); g.font = '900 64px Anton, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CHARLOTTE', 0, 0); g.restore();
+    const bt = new THREE.CanvasTexture(c); bt.colorSpace = THREE.SRGBColorSpace;
+    const bn = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 1.6), new THREE.MeshStandardMaterial({ map: bt, side: THREE.DoubleSide, roughness: 0.8 }), lampSpots.length);
+    lampSpots.forEach(([x, z], i) => { const r = Math.floor(Math.random() * 4) * Math.PI / 2; o.position.set(x + Math.sin(r) * 0.45, groundY(x, z) + 5.6, z + Math.cos(r) * 0.45); o.rotation.set(0, r + Math.PI / 2, 0); o.scale.set(1, 1, 1); o.updateMatrix(); bn.setMatrixAt(i, o.matrix); });
+    scene.add(bn);
+  }
   W.anim.push(() => { const n = nightMix.v; lampMat.color.setRGB(0.45 + n * 1.4, 0.4 + n * 1.15, 0.32 + n * 0.75); glowMat.opacity = n * 0.85; glows.visible = n > 0.05; });
   // traffic signals: one pole per signalised intersection corner, heads colored per phase
   const sig = W.nodes.filter(n => n.signal);
@@ -786,6 +804,65 @@ function buildCharlotte() {
   bb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bb.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bb.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   const bmesh = new THREE.Mesh(bb, bm); scene.add(bmesh); frame.mesh(M.metal, true);
 }
+function signAtlas() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d');
+  const signs = [['I-277', 'Inner Loop', 'Uptown'], ['EXIT 1B', 'Tryon St', 'Center City'], ['I-77 N', 'Statesville', ''], ['US-74 E', 'Independence Blvd', ''], ['EXIT 2', 'South End', 'Morehead St'], ['I-77 S', 'Columbia', 'Rock Hill'], ['EXIT 10A', 'Trade St', 'Stadium'], ['NC-16', 'Brookshire Fwy', 'Wilkinson']];
+  signs.forEach(([a, b, c2], i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 256;
+    g.fillStyle = '#0d5a33'; g.fillRect(x + 4, y + 4, 504, 248); g.strokeStyle = '#f2f2f2'; g.lineWidth = 6; g.strokeRect(x + 14, y + 14, 484, 228);
+    g.fillStyle = '#f2f2f2'; g.font = 'bold 54px Arial, Helvetica, sans-serif'; g.fillText(a, x + 36, y + 82);
+    g.font = 'bold 64px Arial, Helvetica, sans-serif'; g.fillText(b, x + 36, y + 160); g.font = 'bold 44px Arial, Helvetica, sans-serif'; g.fillText(c2, x + 36, y + 222);
+    g.beginPath(); g.moveTo(x + 450, y + 40); g.lineTo(x + 480, y + 80); g.lineTo(x + 462, y + 80); g.lineTo(x + 462, y + 110); g.lineTo(x + 438, y + 110); g.lineTo(x + 438, y + 80); g.lineTo(x + 420, y + 80); g.closePath(); g.fill();
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function buildHighwaySigns() {
+  const post = new GB(), pos = [], uv = [], nor = [];
+  for (const q of W.gantries) {
+    const c = Math.cos(q.rot), s2 = Math.sin(q.rot), hw = q.w / 2 + 1.2; // across-road unit = (c, -s2)
+    const ax = (x, z, o, along = 0) => [q.x + c * o + s2 * along, q.z - s2 * o + c * along];
+    for (const sd of [-1, 1]) { const [px, pz] = ax(0, 0, sd * hw); post.obox(px, 3.6, pz, 0.45, 7.2, 0.45, q.rot, col(0x8d9196)); }
+    const [mx, mz] = ax(0, 0, 0); post.obox(mx, 6.9, mz, q.w + 2.4, 0.45, 0.45, q.rot, col(0x8d9196));
+    for (const sd of [-1, 1]) {
+      const i = Math.floor(Math.random() * 8), u0 = (i % 2) * 0.5, v0 = 1 - Math.floor(i / 2) * 0.25;
+      const w = 7.5, h = 3.6, o = sd * q.w * 0.24, [cx, cz] = ax(0, 0, o, -0.3), y = 5.3;
+      const P = [[cx - c * w / 2, y - h / 2, cz + s2 * w / 2], [cx + c * w / 2, y - h / 2, cz - s2 * w / 2], [cx + c * w / 2, y + h / 2, cz - s2 * w / 2], [cx - c * w / 2, y + h / 2, cz + s2 * w / 2]];
+      const U = [[u0, v0 - 0.25], [u0 + 0.5, v0 - 0.25], [u0 + 0.5, v0], [u0, v0]];
+      const n = [-s2, 0, -c];
+      for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(...P[k]); uv.push(...U[k]); nor.push(...n); }
+    }
+  }
+  post.mesh(M.metal, true);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: signAtlas(), roughness: 0.5, side: THREE.DoubleSide })); m.castShadow = true; scene.add(m);
+}
+function buildClouds() {
+  // procedural cumulus layer, lit by the sun colour (warm at golden hour)
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), img = g.createImageData(N, N);
+  const rnd = []; for (let i = 0; i < 64 * 64; i++) rnd.push(Math.random());
+  const noise = (x, y, f) => { x *= f; y *= f; const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, m = f; const r = (a, b) => rnd[((((a % m) + m) % m) * 64 + (((b % m) + m) % m)) % 4096]; const sm = t => t * t * (3 - 2 * t); const a = r(xi, yi), b2 = r(xi + 1, yi), c2 = r(xi, yi + 1), d = r(xi + 1, yi + 1); return a + (b2 - a) * sm(xf) + (c2 - a) * sm(yf) + (a - b2 - c2 + d) * sm(xf) * sm(yf); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N; let n = 0, amp = 0.55, f = 4;
+    for (let o = 0; o < 5; o++) { n += noise(u, v, f) * amp; amp *= 0.5; f *= 2; }
+    const a = Math.max(0, Math.min(1, (n - 0.52) * 3.2)); const i = (y * N + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * (0.75 + 0.25 * (1 - a)); img.data[i + 3] = a * 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 5);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: t }, tint: { value: new THREE.Color(1, 1, 1) }, off: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; varying vec2 vP; void main(){ vUv=uv; vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform sampler2D map; uniform vec3 tint; uniform vec2 off; varying vec2 vUv; varying vec2 vP; void main(){ vec4 c=texture2D(map, vUv*5.0+off); float edge=1.0-smoothstep(1800.0,4200.0,length(vP)); gl_FragColor=vec4(c.rgb*tint, c.a*edge*0.9); }',
+    transparent: true, depthWrite: false, fog: false,
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), mat); m.rotation.x = Math.PI / 2; m.position.y = 650; m.renderOrder = -1; scene.add(m);
+  W.anim.push((tm) => {
+    mat.uniforms.off.value.set(tm * 0.0006, tm * 0.0002);
+    const sunC = G.sunColor || new THREE.Color(1, 1, 1), n = nightMix.v;
+    mat.uniforms.tint.value.setRGB(0.55 + sunC.r * 0.6, 0.55 + sunC.g * 0.55, 0.6 + sunC.b * 0.5).multiplyScalar(1 - n * 0.8);
+    m.position.x = G.player ? G.player.x : 0; m.position.z = G.player ? G.player.z : 0;
+  });
+}
 function buildRails() {
   const bal = new GB(), steel = new GB(), ties = new GB();
   const lay = (pts, w) => {
@@ -823,19 +900,26 @@ function buildTerrain() {
   const gt = T.grass.clone(); gt.needsUpdate = true; gt.repeat.set(600, 600);
   const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gt, roughness: 1, color: 0x9aa58a }));
   ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
-  const n = Math.floor(2600 * G.Q.trees);
-  const blob = new THREE.IcosahedronGeometry(1, 0);
-  const far = new THREE.InstancedMesh(blob, new THREE.MeshStandardMaterial({ color: 0x3f5f34, roughness: 1, flatShading: true }), n);
+  const n = Math.floor(5200 * G.Q.trees);
+  const blob = new THREE.IcosahedronGeometry(1, 1);
+  const far = new THREE.InstancedMesh(blob, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), n);
+  const tc = new THREE.Color();
   const o = new THREE.Object3D();
   for (let i = 0; i < n; i++) {
     let x, z; do { x = rand(-3000, 3000); z = rand(-3000, 3000); } while (x > -820 && x < 820 && z > -1100 && z < 1250);
-    const s = rand(6, 14); o.position.set(x, s * 0.4, z); o.scale.set(s, s * rand(0.7, 1), s); o.rotation.y = rand(0, 6); o.updateMatrix(); far.setMatrixAt(i, o.matrix);
+    const s = rand(5, 11); o.position.set(x, s * 0.5, z); o.scale.set(s, s * rand(0.7, 0.95), s); o.rotation.y = rand(0, 6); o.updateMatrix(); far.setMatrixAt(i, o.matrix);
+    tc.setHSL(rand(0.22, 0.3), rand(0.35, 0.55), rand(0.22, 0.34)); far.setColorAt(i, tc);
   }
   scene.add(far);
   // distant low-rise boxes (neighbourhoods) for silhouette
   const box = new GB();
-  for (let i = 0; i < 500; i++) { let x, z; do { x = rand(-2400, 2400); z = rand(-2400, 2400); } while (x > -850 && x < 850 && z > -1150 && z < 1300); const w = rand(10, 30), h = rand(6, 22); box.box(x, x + w, 0, h, z, z + w, col(pick(APT_TINTS)), { top: true, roof: box }); }
-  box.mesh(M.solid, false);
+  const farO = new GB(), farB = new GB();
+  for (let i = 0; i < 1100; i++) {
+    let x, z; do { x = rand(-2600, 2600); z = rand(-2600, 2600); } while (x > -850 && x < 850 && z > -1150 && z < 1300);
+    const d = Math.hypot(x, z), w = rand(14, 40), dd = rand(14, 40), h = d < 1500 && Math.random() < 0.25 ? rand(25, 70) : rand(7, 20);
+    const brick = Math.random() < 0.45; (brick ? farB : farO).box(x, x + w, 0, h, z, z + dd, col(pick(brick ? BRICK_TINTS : APT_TINTS)), { top: true, roof: box, roofCol: col(0x8a857e) });
+  }
+  farO.mesh(M.apartment, false); farB.mesh(M.brick, false); box.mesh(M.roof, false);
 }
 export function updateWorld(dt) {
   for (const f of W.anim) f(G.time, dt);

@@ -12,7 +12,7 @@ import { castShot, WEAPONS, ORDER, updateProjectiles, updatePickups, handleExplo
 import { Player } from './player.js';
 import { POL, crime, setWanted, updatePolice, arrestTick, clearPolice, damageHeli } from './police.js';
 import { I, initInput, readKeys, endFrame, took } from './input.js';
-import { HUD, buildMapCanvas, initHUD, updateHUD, toast, help, banner, bigText, radioText, drawFullMap, prompt, noteFired, mapToWorld } from './hud.js';
+import { HUD, buildMapCanvas, initHUD, updateHUD, toast, help, banner, bigText, radioText, drawFullMap, prompt, noteFired, mapToWorld, showKbHelp } from './hud.js';
 import { FR, updateFreeRoam, failJob, setWaypoint, carValue, noteSold, save, load, applySave, addServiceBlips } from './freeroam.js';
 import { initAudio, sfx, cycleRadio, setEngine, setRadio } from './audio.js';
 import { toggleSandbox, toggleWheel, ui } from './ui.js';
@@ -51,7 +51,7 @@ async function boot() {
 }
 function markQ() { for (const b of document.querySelectorAll('[data-q]')) b.classList.toggle('sel', b.dataset.q === G.qualityName); }
 function startGame(saved) {
-  initAudio(); $('title').classList.remove('show'); G.started = true; G.paused = false;
+  initAudio(); $('title').classList.remove('show'); document.body.classList.add('ingame'); G.started = true; G.paused = false;
   addServiceBlips();
   if (saved) { applySave(saved); player.respawn(W.pois.safehouse.door); toast('Welcome back to the Queen City', 3); }
   else {
@@ -61,6 +61,7 @@ function startGame(saved) {
     banner('WELCOME TO THE QUEEN CITY', 'Bank of America Stadium · Uptown Charlotte', '#ffffff', 5);
   }
   if (!IS_TOUCH) try { canvas.requestPointerLock(); } catch (e) { }
+  if (I.kb || !IS_TOUCH) showKbHelp();
 }
 // ---------------- crime & event wiring ----------------
 const witnesses = (x, z, r) => peds.some(p => !p.dead && p.kind === 'ped' && hypot(p.x - x, p.z - z) < r);
@@ -89,6 +90,7 @@ G.events.on('arrestAttempt', () => arrestTick(1 / 60));
 G.events.on('wanted', n => { if (n > 0) sfx('blip'); });
 G.events.on('evaded', () => { toast('You lost the cops.'); });
 G.events.on('toast', t => toast(t));
+G.events.on('kbmode', () => { if (G.started) showKbHelp(); });
 G.events.on('cash', a => toast('+$' + a, 1.2));
 // cop car destroyed by the player
 const origExplode = Car.prototype.explode;

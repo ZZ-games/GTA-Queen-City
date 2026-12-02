@@ -93,13 +93,14 @@ function blip(b, k) {
 }
 // ---------- text HUD ----------
 const el = {};
-for (const id of ['prompt', 'tr', 'wblock', 'cash', 'stars', 'wname', 'wammo', 'hpbar', 'arbar', 'zone', 'street', 'sub', 'obj', 'banner', 'bannerT', 'bannerS', 'big', 'toast', 'speedo', 'hurt', 'cross', 'scope', 'radio', 'help', 'evade']) el[id] = $(id);
+for (const id of ['stbar', 'kbhelp', 'prompt', 'tr', 'wblock', 'cash', 'stars', 'wname', 'wammo', 'hpbar', 'arbar', 'zone', 'street', 'sub', 'obj', 'banner', 'bannerT', 'bannerS', 'big', 'toast', 'speedo', 'hurt', 'cross', 'scope', 'radio', 'help', 'evade']) el[id] = $(id);
 let starEls = [];
 export function initHUD() {
   for (let i = 0; i < 5; i++) { const s = document.createElement('i'); s.textContent = '★'; el.stars.appendChild(s); starEls.push(s); }
 }
 let cashShown = -1, toastT = 0, helpT = 0, cashT = 0, lastMoney = null, wT = 0, lastW = null, objT = 0, lastObj = '';
 HUD.promptText = ''; HUD.promptKey = '';
+export function showKbHelp() { try { if (localStorage.getItem('qc_kbhelp')) return; localStorage.setItem('qc_kbhelp', '1'); } catch (e) { } HUD.kbHelpT = 12; }
 export function prompt(key, text) { HUD.promptKey = key; HUD.promptText = text; }
 const btns = {}; for (const b of document.querySelectorAll('#touch [data-btn]')) btns[b.dataset.btn] = b;
 function showBtn(n, on) { const b = btns[n]; if (b) b.classList.toggle('hide', !on); }
@@ -113,11 +114,12 @@ export function updateHUD(dt) {
   cashT -= dt; firedT -= dt;
   if (lastW !== P.cur) { wT = 3; lastW = P.cur; } wT -= dt;
   const armed = P.cur !== 'fists';
-  el.cash.classList.toggle('fade', cashT <= 0 && !G.paused);
+  el.cash.classList.remove('fade');
+  if (HUD.kbHelpT > 0) { HUD.kbHelpT -= dt; el.kbhelp.classList.toggle('show', HUD.kbHelpT > 0); }
   el.wblock.classList.toggle('fade', !(armed && (P.aiming || wT > 0 || firedT > 0 || P.reloadT > 0)));
   el.stars.classList.toggle('fade', G.wanted === 0);
   // contextual prompt (only when something can be done)
-  if (HUD.promptText && !G.cutscene && !P.dead) { el.prompt.innerHTML = (IS_TOUCH || !HUD.promptKey ? '' : `<kbd>${HUD.promptKey}</kbd>`) + HUD.promptText; el.prompt.classList.add('show'); } else el.prompt.classList.remove('show');
+  if (HUD.promptText && !G.cutscene && !P.dead) { el.prompt.innerHTML = ((IS_TOUCH && !document.body.classList.contains('kb')) || !HUD.promptKey ? '' : `<kbd>${HUD.promptKey}</kbd>`) + HUD.promptText; el.prompt.classList.add('show'); } else el.prompt.classList.remove('show');
   if (IS_TOUCH) {
     const foot = !P.car && !P.dead, s0 = P.weapons[P.cur], w0 = WEAPONS[P.cur];
     const nearFoe = peds.some(a => !a.dead && Math.hypot(a.x - P.x, a.z - P.z) < 3.5);
@@ -133,12 +135,12 @@ export function updateHUD(dt) {
   el.wname.textContent = w.name.toUpperCase();
   el.wammo.textContent = w.melee ? '' : (P.reloadT > 0 ? 'RELOADING' : `${s.clip}  /  ${s.ammo}`);
   el.hpbar.style.width = clamp(P.hp, 0, 100) + '%'; el.hpbar.classList.toggle('low', P.hp < 30);
-  el.arbar.style.width = clamp(P.armor, 0, 100) + '%';
+  el.arbar.style.width = clamp(P.armor, 0, 100) + '%'; el.stbar.style.width = clamp(P.stamina ?? 100, 0, 100) + '%';
   el.hurt.style.opacity = Math.max(P.hurtT * 2, P.hp < 25 ? 0.35 + Math.sin(G.time * 5) * 0.15 : 0);
   // zone + street name display on change (like a GPS ribbon)
   const p = P.pos(), zn = zoneName(p.x, p.z), st = streetName(p.x, p.z);
-  if (zn !== HUD.lastZone || st !== HUD.lastStreet) { if (zn !== HUD.lastZone) HUD.zoneT = 5; HUD.lastZone = zn; HUD.lastStreet = st; el.zone.textContent = zn; el.street.textContent = st; }
-  HUD.zoneT -= dt; el.zone.style.opacity = HUD.zoneT > 0 || P.car ? 1 : 0.0; el.street.style.opacity = P.car || HUD.zoneT > 0 ? 1 : 0;
+  if (zn !== HUD.lastZone || st !== HUD.lastStreet) { if (zn !== HUD.lastZone) HUD.zoneT = 5; HUD.lastZone = zn; HUD.lastStreet = st; el.zone.textContent = zn; el.street.textContent = (st ? st + '  ·  ' : '') + 'Charlotte, NC'; }
+  HUD.zoneT -= dt;
   if (P.car) { el.speedo.style.display = 'block'; el.speedo.innerHTML = `${Math.round(Math.abs(P.car.vF) * 2.237)}<small>MPH</small><b style="width:${clamp(P.car.hp / P.car.spec.hp * 100, 0, 100)}%"></b>`; } else el.speedo.style.display = 'none';
   const showCross = !P.car && !P.dead && !G.cutscene && (P.aiming || IS_TOUCH && P.cur !== 'fists');
   const scoped = P.aiming && w.scope && !P.car;

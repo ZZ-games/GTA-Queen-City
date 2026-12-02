@@ -1,16 +1,19 @@
 import { G, IS_TOUCH, $, clamp } from './core.js';
 
-export const I = { mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, aim: false, jump: false, sprint: false, hb: false, pressed: new Set(), keys: {}, locked: false, touch: IS_TOUCH, aimToggle: false };
+export const I = { kb: false, kbAim: false, mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, aim: false, jump: false, sprint: false, hb: false, pressed: new Set(), keys: {}, locked: false, touch: IS_TOUCH, aimToggle: false };
 // pressed-once actions consumed by the game each frame
 export const press = (a) => I.pressed.add(a);
 export const took = (a) => { if (I.pressed.has(a)) { I.pressed.delete(a); return true; } return false; };
 export function endFrame() { I.lookX = 0; I.lookY = 0; I.pressed.clear(); }
 
-const KEYMAP = { KeyF: 'enter', KeyR: 'reload', KeyQ: 'prevWeapon', KeyE: 'nextWeapon', KeyH: 'horn', KeyB: 'radio', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Enter: 'skip', KeyC: 'camera', KeyG: 'grenade', Tab: 'wheel', KeyT: 'sandbox' };
+const KEYMAP = { KeyF: 'enter', KeyR: 'reload', KeyQ: 'prevWeapon', KeyE: 'nextWeapon', KeyH: 'horn', KeyB: 'radio', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Enter: 'skip', KeyC: 'camera', KeyG: 'grenade', Tab: 'wheel', KeyT: 'sandbox', KeyL: 'lockNext' };
+// iPad hardware keyboard (no mouse needed): J fire, K aim / lock-on, arrows camera
+export function setKeyboardMode(on) { if (I.kb === on) return; I.kb = on; document.body.classList.toggle('kb', on); if (on) { I.touchActive = false; G.events && G.events.emit('kbmode'); } }
 export function initInput(canvas) {
   addEventListener('keydown', e => {
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-    I.keys[e.code] = true; if (e.repeat) return;
+    if (e.metaKey || e.ctrlKey) return; // leave Safari shortcuts alone
+    I.keys[e.code] = true; setKeyboardMode(true); if (e.repeat) return;
     if (KEYMAP[e.code]) press(KEYMAP[e.code]);
     if (e.code === 'Space') press('jump');
     if (/^Digit[1-8]$/.test(e.code)) press('slot' + (+e.code.slice(5) - 1));
@@ -36,8 +39,13 @@ export function initInput(canvas) {
 export function readKeys() {
   if (IS_TOUCH && I.touchActive) return;
   const k = I.keys;
-  I.mx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
-  I.my = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+  I.mx = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+  I.my = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
+  // arrows steer the camera; J fires, K aims/locks on (works with no mouse/trackpad)
+  const cs = G.dt ? G.dt * 60 : 1;
+  I.lookX += ((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)) * 14 * cs;
+  I.lookY += ((k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0)) * 9 * cs;
+  I.kbFire = !!k.KeyJ; I.kbAim = !!k.KeyK;
   I.sprint = !!(k.ShiftLeft || k.ShiftRight); I.hb = !!k.Space;
 }
 
@@ -52,7 +60,7 @@ function initTouch() {
     if (!G.started || G.paused) return;
     const t = e.target;
     if (t.dataset && t.dataset.btn) return; // buttons handle themselves
-    I.touchActive = true;
+    I.touchActive = true; setKeyboardMode(false);
     if (G.cutscene) { press('skip'); return; }
     if (e.clientX < innerWidth * 0.42 && stickId === null) {
       stickId = e.pointerId; sx = e.clientX; sy = e.clientY;

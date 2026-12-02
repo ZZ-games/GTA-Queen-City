@@ -15,6 +15,8 @@ import wSniper from '../assets/wpn_sniper.glb';
 import wRpg from '../assets/wpn_rpg.glb';
 import wGrenade from '../assets/wpn_grenade.glb';
 import tank from '../assets/car_tank.glb';
+import humanGlb from '../assets/human.glb';
+import { loadHumanAsset } from './human.js';
 import wRevolver from '../assets/wpn_revolver.glb';
 import wAk from '../assets/wpn_ak.glb';
 import wLmg from '../assets/wpn_lmg.glb';
@@ -115,5 +117,6 @@ async function loadWeapon(name, buf) {
 export const weaponMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6, envMapIntensity: 0.8 }); weaponMat.userData.envScaled = true;
 export async function loadAssets(progress) {
   const jobs = [...Object.entries(CARS).map(([n, b]) => () => loadCar(n, b)), ...Object.entries(WPNS).map(([n, b]) => () => loadWeapon(n, b))];
+  jobs.push(() => loadHumanAsset(humanGlb));
   let i = 0; for (const j of jobs) { await j(); progress(++i / jobs.length); }
 }

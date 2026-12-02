@@ -9,7 +9,7 @@ import { sfx, setEngine } from './audio.js';
 import { dust } from './fx.js';
 import { prompt } from './hud.js';
 
-export const JAY_LOOK = { skin: 0x7a4a2a, hair: 0x0e0e0e, top: 0xf2f2f2, jacket: 0x3f4a33, bottom: 0x283548, shoes: 0x1c1c1c, sole: 0xf4f4f4, build: 1.05, female: false, hat: null, vest: null, beard: 0x141414, hairStyle: 'fade', chain: true };
+export const JAY_LOOK = { skin: 0x7a4a2a, hair: 0x0e0e0e, top: 0xf2f2f2, jacket: 0x2f5a3c, bottom: 0x34507a, shoes: 0xf2f2f2, build: 1.02, hat: 0x1f4fb8, vest: null, beard: 0x141414, sleeves: true };
 
 export class Player {
   constructor(x, z) {
@@ -70,11 +70,12 @@ export class Player {
     this.updateCamera(dt);
   }
   updateFoot(dt, ctl) {
-    const c = this.cam, aimHeld = ctl && (I.aim || I.aimToggle || (I.touch && I.fire && this.cur !== 'fists'));
+    const c = this.cam, FIRE = I.fire || I.kbFire, aimHeld = ctl && (I.aim || I.aimToggle || I.kbAim || (I.touch && !I.kb && I.fire && this.cur !== 'fists'));
     let mx = ctl ? I.mx : 0, my = ctl ? I.my : 0;
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const l = Math.hypot(wx, wz);
-    const sprint = I.sprint && !aimHeld;
+    this.stamina = this.stamina ?? 100; const sprint = I.sprint && !aimHeld && this.stamina > 2 && Math.hypot(mx, my) > 0.1;
+    this.stamina = clamp(this.stamina + (sprint ? -14 : 22) * dt, 0, 100);
     const sp = (aimHeld ? 2.6 : sprint ? 7.4 : 4.4) * (G.cheats && G.cheats.fastRun ? 1.7 : 1);
     if (l > 1) { wx /= l; wz /= l; }
     const tvx = wx * sp * Math.min(1, l * 1.2), tvz = wz * sp * Math.min(1, l * 1.2);
@@ -96,7 +97,8 @@ export class Player {
       }
     }
     this.speedNow = Math.hypot(this.vx, this.vz);
-    const aiming = aimHeld || (I.fire && ctl && this.cur !== 'fists');
+    const aiming = aimHeld || (FIRE && ctl && this.cur !== 'fists');
+    this.updateLock(dt, aimHeld && (I.kbAim || I.touch && !I.locked));
     const prevH = this.h;
     if (aiming) this.h += angDiff(this.h, c.yaw + Math.PI) * Math.min(1, dt * 18);
     else if (this.speedNow > 0.3) this.h += angDiff(this.h, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 10);
@@ -105,8 +107,8 @@ export class Player {
     const hfx = Math.sin(this.h), hfz = Math.cos(this.h);
     const lf = this.speedNow > 0.2 ? (this.vx * hfx + this.vz * hfz) / this.speedNow : 1, ls = this.speedNow > 0.2 ? (this.vx * hfz - this.vz * hfx) / this.speedNow : 0;
     this.aiming = aiming && this.cur !== 'fists';
-    if (ctl && (I.fire || took('click') && WEAPONS[this.cur].melee)) this.tryFire(false);
-    if (!I.fire) { this.spinT = 0; this.semiLatch = false; }
+    if (ctl && (FIRE || took('click') && WEAPONS[this.cur].melee)) this.tryFire(false);
+    if (!FIRE) { this.spinT = 0; this.semiLatch = false; }
     // enter car (contextual prompt only when one is in reach)
     let best = null, bd = 4.2;
     for (const car of cars) { if (car.wreck) continue; const d = Math.hypot(car.x - this.x, car.z - this.z); if (d < bd) { bd = d; best = car; } }
@@ -116,10 +118,31 @@ export class Player {
     if (this.onGround && this.speedNow > 1) { this.stepT = (this.stepT || 0) - dt * this.speedNow; if (this.stepT <= 0) { this.stepT = 1.6; sfx('step', 0.6); } }
     const tw = WEAPONS[this.cur].twoHand;
     this.recoil = Math.max(0, (this.recoil || 0) - dt * 8);
-    this.human.pose(dt, { speed: this.speedNow, fwd: lf, side: ls, turn, air: !this.onGround, land: landed, aim: this.aiming, twoHand: tw, punch: this.punchT, punchSide: this.punchSide, pitch: c.pitch * 0.9 - 0.12, recoil: this.recoil });
+    this.human.pose(dt, { speed: this.speedNow, fwd: lf, side: ls, turn, air: !this.onGround, land: landed, aim: this.aiming, twoHand: tw, punch: this.punchT, punchSide: this.punchSide, pitch: -(c.pitch - 0.12) * 1.2, recoil: this.recoil, reload: this.reloadT > 0 });
     this.root.position.set(this.x, this.y, this.z); this.root.rotation.y = this.h;
   }
+  updateLock(dt, want) {
+    if (!want) { this.lock = null; return; }
+    const ok = a => a && !a.dead && !a.removed && Math.hypot(a.x - this.x, a.z - this.z) < 70;
+    if (!ok(this.lock) || took('lockNext')) {
+      const fx = -Math.sin(this.cam.yaw), fz = -Math.cos(this.cam.yaw); let best = null, bs = -1;
+      for (const a of peds) {
+        if (a.dead || a === this.lock || a.kind === 'npc') continue;
+        const dx = a.x - this.x, dz = a.z - this.z, d = Math.hypot(dx, dz); if (d > 70 || d < 0.5) continue;
+        const facing = (dx * fx + dz * fz) / d; if (facing < 0.3) continue;
+        const threat = (a.hostile || a.angryAtPlayer || (a.kind === 'cop' && G.wanted)) ? 1.6 : 1;
+        const sc = facing * threat / (1 + d / 40); if (sc > bs) { bs = sc; best = a; }
+      }
+      this.lock = best;
+    }
+    if (this.lock) { // swing the camera onto the target
+      const a = this.lock, dx = a.x - this.x, dz = a.z - this.z, d = Math.hypot(dx, dz);
+      const yaw = Math.atan2(-dx, -dz), pitch = clamp(Math.atan2((this.y + 1.6) - (a.y + 1.2), d) + 0.06, -0.5, 0.8);
+      this.cam.yaw += angDiff(this.cam.yaw, yaw) * Math.min(1, dt * 10); this.cam.pitch += (pitch - this.cam.pitch) * Math.min(1, dt * 8);
+    }
+  }
   aimDir(out) {
+    if (this.lock && !this.car) { const a = this.lock; const o = camera.position; out.set(a.x - o.x, a.y + 1.25 - o.y, a.z - o.z).normalize(); return out; }
     // direction from camera through the crosshair; on touch, assist toward the closest valid target
     camera.getWorldDirection(out);
     {
@@ -200,14 +223,14 @@ export class Player {
         c.turretYaw += angDiff(c.turretYaw, want) * Math.min(1, dt * 2.5); c.turret.rotation.y = c.turretYaw;
         c.barrelPitch = damp(c.barrelPitch, clamp(-(this.cam.pitch - 0.25) * 0.8, -0.12, 0.35), 4, dt); c.barrel.rotation.x = c.barrelPitch;
         c.shellCool -= dt;
-        if (I.fire && c.shellCool <= 0) {
+        if ((I.fire || I.kbFire) && c.shellCool <= 0) {
           c.shellCool = G.cheats && G.cheats.infAmmo ? 0.5 : 1.1;
           const yaw = c.h + c.turretYaw, cp = Math.cos(c.barrelPitch);
           const dir = new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(c.barrelPitch), Math.cos(yaw) * cp);
           const tip = new THREE.Vector3(); c.barrel.localToWorld(tip.set(0, 0, 5.6)); spawnShell(this, tip, dir);
         }
-      } else if (I.fire && WEAPONS[this.cur].cat === 'pistol' || I.fire && this.cur === 'smg') this.tryFire(false);
-      if (!I.fire) this.semiLatch = false;
+      } else if ((I.fire || I.kbFire) && (WEAPONS[this.cur].cat === 'pistol' || this.cur === 'smg')) this.tryFire(false);
+      if (!I.fire && !I.kbFire) this.semiLatch = false;
     } else { c.thr = 0; c.str = 0; c.hb = true; }
     const rpm = clamp(Math.abs(c.vF) / c.spec.maxV, 0, 1);
     const gearRpm = (rpm * 5) % 1 * 0.6 + rpm * 0.4;
@@ -216,7 +239,7 @@ export class Player {
   updateCamera(dt) {
     const c = this.cam;
     if (G.cutscene) return;
-    const sens = I.touch ? 0.0022 : 0.0024;
+    const sens = I.touch && !I.kb ? 0.0022 : 0.0024;
     if (I.lookX || I.lookY) { c.yaw -= I.lookX * sens; c.pitch = clamp(c.pitch + I.lookY * sens, -0.55, 1.2); c.lastLook = G.time; }
     let tx, ty, tz, dist, side, fov;
     const scoped = !this.car && this.aiming && WEAPONS[this.cur].scope;
@@ -228,6 +251,7 @@ export class Player {
       fov = 62 + clamp(Math.abs(car.vF) - 10, 0, 40) * 0.45;
     } else {
       tx = this.x; ty = this.y + 1.55; tz = this.z;
+      if (!this.aiming && this.speedNow > 1.5 && G.time - c.lastLook > 1.6) { c.yaw += angDiff(c.yaw, this.h + Math.PI) * Math.min(1, dt * 1.1); c.pitch = damp(c.pitch, 0.16, 1.5, dt); }
       c.aimK = damp(c.aimK, this.aiming ? 1 : 0, 12, dt);
       dist = lerp(4.2, 1.9, c.aimK); side = lerp(0.45, 0.72, c.aimK); fov = scoped ? WEAPONS[this.cur].scope : lerp(60, 50, c.aimK);
       if (scoped) { dist = 0.1; side = 0.2; }

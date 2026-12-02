@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Queen City">
 <meta name="theme-color" content="#0b0d12">
 <title>Queen City</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Yellowtail&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;height:var(--vh,100dvh);overflow:hidden;background:#0b0d12;color:#fff;font-family:Rajdhani,system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none;touch-action:none}
@@ -162,6 +162,27 @@ body.touch #touchMenu{display:block}body.touch #touchPause{left:calc(50% - 30px)
 .wslot small{opacity:.7;font-size:.9em;margin-top:2px}.wslot.cur{border-color:#ffd23f;background:rgba(255,210,63,.25)}.wslot.locked{opacity:.35}.wslot:active{transform:translate(-50%,-50%) scale(.94)}
 #wheelcenter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(180px,26vmin);height:min(180px,26vmin);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,12,18,.8);border:2px solid rgba(255,255,255,.2);text-align:center}
 #wheelcenter b{font:400 min(22px,3.4vmin) Anton,Impact,sans-serif;letter-spacing:1px;color:#ffd23f}#wheelcenter small{font:600 13px Rajdhani;opacity:.6}
+
+/* --- GTA-style HUD --- */
+#cash{font:400 34px Anton,Impact,sans-serif!important;color:#6fd36f!important;-webkit-text-stroke:1.5px #0b2a0b;text-shadow:0 2px 0 #0b2a0b,0 0 8px rgba(0,0,0,.5)!important;letter-spacing:1px}
+#tr{text-align:right}
+#stars i.on{color:#fff;-webkit-text-stroke:1px #000}
+#mini{border-radius:6px!important;box-shadow:0 0 0 2px rgba(0,0,0,.65),0 6px 16px rgba(0,0,0,.45)!important}
+#bars{gap:3px!important;margin-top:5px!important}#bars>div{height:7px!important;background:rgba(0,0,0,.6)!important;border-radius:1px!important}
+#bars .bh{flex:2!important}#bars .ba{flex:1!important}#bars .bs{flex:1!important}
+#hpbar{background:#58b65a!important}#arbar{background:#3d8fe0!important}#stbar{height:100%;width:100%;background:#e8b83a}
+#loc{text-align:right}
+#zone{font:400 44px Yellowtail,cursive!important;letter-spacing:0!important;text-shadow:0 2px 6px rgba(0,0,0,.8);opacity:1!important}
+#street{font:700 15px Rajdhani!important;letter-spacing:4px;text-transform:uppercase;opacity:1!important}
+#kbhelp{left:calc(20px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:3px;background:rgba(8,10,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:12px 16px;border-radius:8px;font:600 16px Rajdhani;opacity:0;transition:opacity .5s}
+#kbhelp.show{opacity:1}#kbhelp b{color:#ffd23f;letter-spacing:3px;margin-bottom:4px}
+#kbhelp kbd{display:inline-block;min-width:22px;padding:0 6px;margin-right:8px;border-radius:4px;background:#eee;color:#111;font:700 13px Rajdhani;text-align:center}
+.kbsel{outline:3px solid #ffd23f!important;outline-offset:2px}
+/* keyboard mode: hide all touch controls */
+body.kb #touch .btn,body.kb #stick{display:none!important}
+body.kb #tr{right:calc(22px + env(safe-area-inset-right))!important;left:auto!important;text-align:right!important}
+body.kb #loc{top:auto!important;bottom:calc(22px + env(safe-area-inset-bottom))!important}
+body:not(.ingame) .hud,body:not(.ingame) #minimapwrap,body:not(.ingame) #touch .btn,body:not(.ingame) #touchPause,body:not(.ingame) #touchMenu{display:none!important}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="letterbox"></div>
@@ -170,7 +191,7 @@ body.touch #touchMenu{display:block}body.touch #touchPause{left:calc(50% - 30px)
 <div class="hud" id="cross"></div>
 <div class="hud" id="tr"><div id="stars"></div><div id="wblock"><div id="wname"></div><div id="wammo"></div></div><div id="cash">$0</div></div>
 <div class="hud" id="prompt"></div>
-<div id="minimapwrap"><canvas id="mini" width="520" height="340"></canvas><div id="bars"><div><div id="hpbar"></div></div><div><div id="arbar"></div></div></div></div>
+<div id="minimapwrap"><canvas id="mini" width="520" height="340"></canvas><div id="bars"><div class="bh"><div id="hpbar"></div></div><div class="ba"><div id="arbar"></div></div><div class="bs"><div id="stbar"></div></div></div></div>
 <div class="hud" id="loc"><div id="speedo"></div><div id="zone"></div><div id="street"></div></div>
 <div class="hud" id="obj"></div>
 <div class="hud" id="help"></div>
@@ -180,6 +201,7 @@ body.touch #touchMenu{display:block}body.touch #touchPause{left:calc(50% - 30px)
 <div class="hud" id="big"></div>
 <div class="hud" id="evade"></div>
 <div id="sub" class="hud"></div>
+<div id="kbhelp" class="hud"><b>KEYBOARD</b><span><kbd>W A S D</kbd> move</span><span><kbd>← → ↑ ↓</kbd> camera</span><span><kbd>Shift</kbd> sprint</span><span><kbd>Space</kbd> jump / handbrake</span><span><kbd>K</kbd> hold to aim &amp; lock on</span><span><kbd>J</kbd> fire</span><span><kbd>F</kbd> enter / exit car</span><span><kbd>Tab</kbd> weapon wheel</span><span><kbd>T</kbd> sandbox</span><span><kbd>M</kbd> map</span></div>
 <div id="err"></div>
 <div id="touch"><div id="touchlayer"></div><div id="stick"><div id="knob"></div></div>
   <div class="btn hide" data-btn="fire"></div><div class="btn hide" data-btn="aim">AIM</div><div class="btn" data-btn="jump">JUMP</div>

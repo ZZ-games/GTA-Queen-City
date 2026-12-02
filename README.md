@@ -14,8 +14,12 @@ An original open-world crime game set in **Uptown Charlotte, North Carolina**. I
 - **Minimal HUD.** Prompts and touch buttons only appear when you can use them.
 - **iPad:** floating joystick, swipe to look, contextual buttons and aim assist, with Low/Medium/High graphics settings. Tip: use Share → Add to Home Screen to play full-screen.
 
-## Controls (desktop)
-WASD move/drive · Mouse look · LMB shoot (tank: fire shell) · RMB aim · F enter/exit/interact · Space jump/drift · Shift sprint · Tab weapon wheel · T sandbox · Q/E switch weapon · R reload · G grenade · B radio · H horn/body shop · M map · Esc pause
+## Controls (keyboard: iPad Magic Keyboard / any keyboard, no mouse needed)
+WASD move/drive · Arrow keys camera · Shift sprint · Space jump/handbrake · **K** hold to aim & lock on (L next target) · **J** fire (tank shells, drive-by) · F enter/exit/interact · Tab weapon wheel (arrows + Enter) · T sandbox (arrows + Enter) · Q/E switch weapon · R reload · G grenade · B radio · H horn/body shop · M map · Esc pause. A mouse or trackpad also works (click to fire, right-click to aim).
+
+## Credits
+- Character model & animations: Quaternius *Universal Animation Library* (CC0), see `tools/QUATERNIUS_ANIMATION_LIBRARY_LICENSE.txt`.
+- Map data: Mecklenburg County GIS open data (MIT).
 
 ## Build
 ```

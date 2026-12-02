@@ -36,7 +36,7 @@ export const QUALITY = {
 
 export const G = {
   time: 0, dt: 0, paused: true, started: false, cutscene: null,
-  hour: 17.3,           // golden hour start
+  hour: 18.2,           // golden hour start
   daySpeed: 24 / (24 * 60), // 1 game day = 24 real minutes
   qualityName: 'medium',
 };
@@ -89,7 +89,7 @@ function updateEnv() {
 
 const C = (h) => new THREE.Color(h);
 const SUNCOL = [[5, C(0x33264d)], [6.5, C(0xff8a4a)], [8, C(0xffd9b0)], [12, C(0xfff5e6)], [16.5, C(0xffe3c2)], [18.2, C(0xff9e5c)], [19.4, C(0xff5e3a)], [20.3, C(0x33264d)]];
-const FOGCOL = [[4, C(0x10162a)], [6.3, C(0x9a7c8c)], [8, C(0xc9d6e6)], [12, C(0xc8d9ec)], [16.5, C(0xe0cdb8)], [18.3, C(0xf0b08a)], [19.5, C(0xb5687a)], [20.5, C(0x1c1a33)], [24, C(0x10162a)]];
+const FOGCOL = [[4, C(0x10162a)], [6.3, C(0x9a7c8c)], [8, C(0xc9d6e6)], [12, C(0xc8d9ec)], [16.5, C(0xd6d3cc)], [18.3, C(0xd9bfa4)], [19.5, C(0xa66e7c)], [20.5, C(0x1c1a33)], [24, C(0x10162a)]];
 function ramp(tab, h) {
   if (h <= tab[0][0]) return tab[0][1].clone();
   for (let i = 0; i < tab.length - 1; i++) if (h <= tab[i + 1][0]) return tab[i][1].clone().lerp(tab[i + 1][1], (h - tab[i][0]) / (tab[i + 1][0] - tab[i][0]));
@@ -107,7 +107,7 @@ export function updateSky(focus) {
   su.sunPosition.value.copy(sunDir);
   const day = THREE.MathUtils.smoothstep(elev, -6, 8);
   nightMix.v = 1 - day;
-  sun.color.copy(ramp(SUNCOL, h));
+  sun.color.copy(ramp(SUNCOL, h)); G.sunColor = sun.color;
   sun.intensity = 3.2 * THREE.MathUtils.smoothstep(elev, -2, 10);
   hemi.intensity = 0.3 + 0.9 * day;
   hemi.color.set(0xbcd3ff).lerp(C(0x3a4a80), 1 - day);
