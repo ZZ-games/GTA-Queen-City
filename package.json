@@ -1,0 +1,3 @@
+{ "name": "queen-city", "private": true, "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "^0.24.0", "three": "0.160.0" } }
