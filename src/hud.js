@@ -145,11 +145,12 @@ export function updateHUD(dt) {
   el.cross.style.display = showCross && !scoped ? 'block' : 'none';
   el.scope.style.display = scoped ? 'block' : 'none';
   if (HUD.objective !== lastObj) { lastObj = HUD.objective; objT = 8; } objT -= dt;
-  el.obj.textContent = HUD.objective; el.obj.classList.toggle('show', !!HUD.objective && !G.cutscene && objT > 0);
+  el.obj.textContent = HUD.objective; el.obj.classList.toggle('show', !!HUD.objective && !G.cutscene && (objT > 0 || HUD.forceObj));
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) el.toast.classList.remove('show'); }
   if (helpT > 0) { helpT -= dt; if (helpT <= 0) el.help.classList.remove('show'); }
   drawMinimap();
 }
+export function mapToWorld(cx, cy) { const f = HUD.fullXf; if (!f) return null; const mx = (cx - f.dx) / f.s, my = (cy - f.dy) / f.s; if (mx < 0 || my < 0 || mx > mapCanvas.width || my > mapCanvas.height) return null; return { x: mx / MS - ox, z: my / MS - oz }; }
 export function toast(t, dur = 2.5) { el.toast.textContent = t; el.toast.classList.add('show'); toastT = dur; }
 export function help(html, dur = 6) { el.help.innerHTML = html; el.help.classList.add('show'); helpT = dur; }
 export function subtitle(who, text) { el.sub.innerHTML = who ? `<b class="${who.toLowerCase()}">${who}:</b> ${text}` : text; el.sub.style.opacity = text ? 1 : 0; }
@@ -164,7 +165,7 @@ export function drawFullMap(cv) {
   const g = cv.getContext('2d'); const W2 = cv.width, H = cv.height; g.clearRect(0, 0, W2, H);
   const s = Math.min(W2 / mapCanvas.width, H / mapCanvas.height);
   const dx = (W2 - mapCanvas.width * s) / 2, dy = (H - mapCanvas.height * s) / 2;
-  g.save(); g.translate(dx, dy); g.scale(s, s); g.drawImage(mapCanvas, 0, 0);
+  HUD.fullXf = { s, dx, dy }; g.save(); g.translate(dx, dy); g.scale(s, s); g.drawImage(mapCanvas, 0, 0);
   g.font = 'bold 11px Rajdhani,sans-serif'; g.textAlign = 'center';
   for (const l of W.map.landmarks) { g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillText(l.name, HUD.X(l.at[0]), HUD.Z(l.at[1]) - 8); }
   if (HUD.route) { g.strokeStyle = '#b452ff'; g.lineWidth = 4; g.beginPath(); HUD.route.forEach((q, i) => i ? g.lineTo(HUD.X(q[0]), HUD.Z(q[1])) : g.moveTo(HUD.X(q[0]), HUD.Z(q[1]))); g.stroke(); }

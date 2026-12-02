@@ -1,6 +1,7 @@
 import { THREE, G, scene, rand, rint, pick, clamp, hypot, nightMix } from './core.js';
 import { makeTextures } from './textures.js';
 import MAP from './data/map.json';
+import { mergeVertices as mergeVerts } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const W = { map: MAP, colliders: [], grid: new Map(), blocks: [], nodes: [], edges: [], V: [], H: [], loops: [], pois: {}, anim: [] };
 const CELL = 40;
@@ -131,11 +132,12 @@ export function zoneName(x, z) {
 // ---------------- materials ----------------
 let M;
 function makeMaterials() {
-  const fac = (s, extra) => { const [map, em] = T.facades[s]; return new THREE.MeshStandardMaterial(Object.assign({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }, extra)); };
+  const fac = (s, extra) => { const [map, em, nm] = s === 'store' ? T.store : T.facades[s]; return new THREE.MeshStandardMaterial(Object.assign({ map, emissiveMap: em, normalMap: nm, normalScale: new THREE.Vector2(0.9, 0.9), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true }, extra)); };
   M = {
-    road: new THREE.MeshStandardMaterial({ map: T.asphalt, roughnessMap: T.asphaltRough, roughness: 0.85, metalness: 0.0 }),
+    road: new THREE.MeshStandardMaterial({ map: T.asphalt, roughnessMap: T.asphaltRough, normalMap: T.asphaltN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85, metalness: 0.0 }),
+    store: fac('store', { roughness: 0.35, metalness: 0.2 }),
     concrete: new THREE.MeshStandardMaterial({ map: T.concrete, roughness: 0.9 }),
-    walk: new THREE.MeshStandardMaterial({ map: T.sidewalk, roughness: 0.92, vertexColors: true }),
+    walk: new THREE.MeshStandardMaterial({ map: T.sidewalk, normalMap: T.sidewalkN, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.92, vertexColors: true }),
     grass: new THREE.MeshStandardMaterial({ map: T.grass, roughness: 1 }),
     mark: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     roof: new THREE.MeshStandardMaterial({ map: T.roof, roughness: 0.95, vertexColors: true }),
@@ -266,7 +268,7 @@ const APT_TINTS = [0xe9dccb, 0xd8c7b3, 0xf2efe9, 0xc8d3d8, 0xe0cfc0, 0xb8c4b0, 0
 let B; // builders by material
 export function buildWorld() {
   T = makeTextures(); W.T = T; makeMaterials(); buildNetwork(); buildRoads();
-  B = { glass: new GB(), office: new GB(), brick: new GB(), apartment: new GB(), roof: new GB(), walk: new GB(), solid: new GB(), metal: new GB(), emit: new GB(), grass: new GB() };
+  B = { store: new GB(), glass: new GB(), office: new GB(), brick: new GB(), apartment: new GB(), roof: new GB(), walk: new GB(), solid: new GB(), metal: new GB(), emit: new GB(), grass: new GB() };
   W.blockGrid = new Map();
   const bd = MAP.bounds;
   const xs = [...new Set([bd.x0, bd.x1, ...W.V.map(s => s.x)])].sort((a, b) => a - b);
@@ -292,9 +294,9 @@ export function buildWorld() {
   // gameplay locations (story)
   definePOIs();
   for (const blk of W.blocks) buildBlock(blk);
-  B.glass.mesh(M.glass); B.office.mesh(M.office); B.brick.mesh(M.brick); B.apartment.mesh(M.apartment);
+  B.store.mesh(M.store); B.glass.mesh(M.glass); B.office.mesh(M.office); B.brick.mesh(M.brick); B.apartment.mesh(M.apartment);
   B.roof.mesh(M.roof); B.walk.mesh(M.walk, false).castShadow = false; B.solid.mesh(M.solid); B.metal.mesh(M.metal); B.emit.mesh(M.emit, false); B.grass.mesh(M.grass, false);
-  buildRails(); buildProps(); buildTerrain();
+  buildRails(); buildProps(); buildCharlotte(); buildTerrain();
   W.ready = true;
 }
 
@@ -379,7 +381,8 @@ function building(p, h, style) {
   let r = { ...p };
   if (tall && style !== 'brick') {
     const pod = rand(10, 18);
-    B.office.box(r.x0, r.x1, y0, y0 + pod, r.z0, r.z1, col(pick(OFFICE_TINTS)), { su: 12.8, sv: 14.4, top: true, roof: B.roof, roofCol: col(0x9a958e) });
+    B.store.box(r.x0 - 0.05, r.x1 + 0.05, y0, y0 + 4.6, r.z0 - 0.05, r.z1 + 0.05, WHITE, { su: 12.8, sv: 4.6 });
+    B.office.box(r.x0, r.x1, y0 + 4.6, y0 + pod, r.z0, r.z1, col(pick(OFFICE_TINTS)), { su: 12.8, sv: 14.4, vo: -4.6, top: true, roof: B.roof, roofCol: col(0x9a958e) });
     addCollider(r.x0, r.x1, r.z0, r.z1, y0 + pod);
     const k = Math.min(r.x1 - r.x0, r.z1 - r.z0) * rand(0.12, 0.22);
     r = inset(r, k);
@@ -393,7 +396,10 @@ function building(p, h, style) {
     }
     rooftop(r, base, true);
   } else {
-    gb.box(r.x0, r.x1, y0, y0 + h, r.z0, r.z1, c, { su, sv, uo, vo, top: true, roof: B.roof, roofCol: col(0x8f8a83) });
+    const sf = style !== 'glass' && h > 9 && Math.random() < 0.85 ? 4.6 : 0;
+    if (sf) B.store.box(r.x0 - 0.05, r.x1 + 0.05, y0, y0 + sf, r.z0 - 0.05, r.z1 + 0.05, WHITE, { su: 12.8, sv: 4.6, uo: rint(0, 3) * 3.2 });
+    gb.box(r.x0, r.x1, y0 + sf, y0 + h, r.z0, r.z1, c, { su, sv, uo, vo: -sf, top: true, roof: B.roof, roofCol: col(0x8f8a83) });
+    if (sf) B.solid.box(r.x0 - 0.25, r.x1 + 0.25, y0 + sf - 0.05, y0 + sf + 0.35, r.z0 - 0.25, r.z1 + 0.25, c.clone().multiplyScalar(0.75), { top: true, roof: B.solid });
     addCollider(r.x0, r.x1, r.z0, r.z1, y0 + h);
     // cornice / parapet
     B.solid.box(r.x0 - 0.3, r.x1 + 0.3, y0 + h, y0 + h + 0.8, r.z0 - 0.3, r.z1 + 0.3, c.clone().multiplyScalar(0.8), { top: true, roof: B.roof });
@@ -486,7 +492,8 @@ function buildLandmark(lm, r) {
     const H = lm.h;
     let x0 = cx - half, x1 = cx + half, z0 = cz - half, z1 = cz + half;
     const tint = { crown: 0x9fb7c9, hale: 0x8fa3b5, piedmont: 0xa9c4cf, jukebox: 0xb3c0c9, tower: 0x87aec8 }[lm.kind];
-    O.box(r.x0 + 4, r.x1 - 4, y0, y0 + 9, r.z0 + 4, r.z1 - 4, col(0xd9cfbf), { top: true, roof: B.roof });
+    B.store.box(r.x0 + 4, r.x1 - 4, y0, y0 + 4.6, r.z0 + 4, r.z1 - 4, WHITE, { su: 12.8, sv: 4.6 });
+    O.box(r.x0 + 4, r.x1 - 4, y0 + 4.6, y0 + 9, r.z0 + 4, r.z1 - 4, col(0xd9cfbf), { top: true, roof: B.roof, vo: -4.6 });
     addCollider(r.x0 + 4, r.x1 - 4, r.z0 + 4, r.z1 - 4, 9);
     if (lm.kind === 'crown') {
       // stone piers + glass, three slight setbacks, crown of vertical rods
@@ -620,7 +627,7 @@ function buildLandmark(lm, r) {
 }
 
 // ---------------- trees, lamps, signals, rails ----------------
-const treeSpots = [], lampSpots = [], signalSpots = [];
+const treeSpots = [], lampSpots = [], signalSpots = [], propSpots = [];
 function scatterTrees(r, n, avoid) {
   for (let i = 0; i < n; i++) {
     const x = rand(r.x0 + 2, r.x1 - 2), z = rand(r.z0 + 2, r.z1 - 2);
@@ -638,13 +645,17 @@ function streetTrees(b) {
   if (b.edges.w) run(b.z0, b.z1, t => add(b.x0 + inset, t));
   if (b.edges.e) run(b.z0, b.z1, t => add(b.x1 - inset, t));
   for (const [x, z] of [[b.x0 + 1, b.z0 + 1], [b.x1 - 1, b.z0 + 1], [b.x0 + 1, b.z1 - 1], [b.x1 - 1, b.z1 - 1]]) lampSpots.push([x, z]);
+  const prop = (x, z, rot) => { if (distToRails(x, z) > 8) propSpots.push([x, z, rot, Math.random()]); };
+  const runP = (a0, a1, f) => { for (let t = a0 + 16; t < a1 - 16; t += rand(18, 30)) f(t + 6.5); };
+  if (b.edges.n) runP(b.x0, b.x1, t => prop(t, b.z0 + 1.2, 0)); if (b.edges.s) runP(b.x0, b.x1, t => prop(t, b.z1 - 1.2, Math.PI));
+  if (b.edges.w) runP(b.z0, b.z1, t => prop(b.x0 + 1.2, t, -Math.PI / 2)); if (b.edges.e) runP(b.z0, b.z1, t => prop(b.x1 - 1.2, t, Math.PI / 2));
   const mid = (a, b2) => (a + b2) / 2;
   if (b.x1 - b.x0 > 70) { lampSpots.push([mid(b.x0, b.x1), b.z0 + 1], [mid(b.x0, b.x1), b.z1 - 1]); }
   if (b.z1 - b.z0 > 70) { lampSpots.push([b.x0 + 1, mid(b.z0, b.z1)], [b.x1 - 1, mid(b.z0, b.z1)]); }
 }
 function canopyGeo() {
   const parts = [];
-  const add = (x, y, z, r) => { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (Math.random() - 0.5) * 0.28; p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * 0.85 + y, p.getZ(i) * k + z); } g.computeVertexNormals(); parts.push(g); };
+  const add = (x, y, z, r) => { const g = new THREE.IcosahedronGeometry(r, 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const g2 = mergeVerts(g); const p = g2.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (Math.random() - 0.5) * 0.16; p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * 0.82 + y, p.getZ(i) * k + z); } g2.computeVertexNormals(); parts.push(g2); };
   add(0, 6.3, 0, 3.0); add(1.5, 5.6, 0.7, 2.2); add(-1.4, 5.8, -0.8, 2.3);
   const merged = mergeSimple(parts);
   const c = []; const p = merged.attributes.position;
@@ -671,6 +682,23 @@ function buildProps() {
     addCollider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 4, 'tree');
   });
   trunks.castShadow = canopy.castShadow = G.qualityName === 'high'; canopy.receiveShadow = true; scene.add(trunks, canopy);
+  // street furniture: hydrants, bins, benches, bus shelters (one merged mesh)
+  const pf = new GB();
+  for (const [x, z, rot, r] of propSpots) {
+    const y = SIDEWALK_Y;
+    if (r < 0.3) { pf.obox(x, y + 0.35, z, 0.28, 0.7, 0.28, rot, col(0xc22a2a)); pf.obox(x, y + 0.75, z, 0.2, 0.12, 0.2, rot, col(0xa82222)); addCollider(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0.8, 'prop'); }
+    else if (r < 0.6) { pf.obox(x, y + 0.5, z, 0.55, 1.0, 0.55, rot, col(0x2f4a3a)); pf.obox(x, y + 1.02, z, 0.6, 0.06, 0.6, rot, col(0x1f2a24)); addCollider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 1, 'prop'); }
+    else if (r < 0.88) { pf.obox(x, y + 0.45, z, 1.8, 0.08, 0.5, rot, col(0x6b4a32)); pf.obox(x, y + 0.75, z, 1.8, 0.4, 0.06, rot, col(0x6b4a32)); for (const o of [-0.8, 0.8]) pf.obox(x + Math.cos(rot) * o, y + 0.22, z - Math.sin(rot) * o, 0.06, 0.44, 0.45, rot, col(0x2c2c30)); }
+    else { // bus shelter
+      const c = Math.cos(rot), s2 = Math.sin(rot);
+      pf.obox(x, y + 2.5, z, 3.6, 0.1, 1.6, rot, col(0x3d4248));
+      for (const o of [-1.7, 1.7]) pf.obox(x + c * o, y + 1.25, z - s2 * o, 0.08, 2.5, 0.08, rot, col(0x3d4248));
+      pf.obox(x + s2 * 0.75, y + 1.3, z + c * 0.75, 3.5, 1.9, 0.04, rot, col(0x9fb7c4));
+      pf.obox(x, y + 0.45, z, 2.6, 0.06, 0.4, rot, col(0x55595e));
+      pf.obox(x + c * 1.75, y + 1.3, z - s2 * 1.75, 0.05, 1.6, 1.0, rot, col(0xffffff));
+    }
+  }
+  pf.mesh(M.solid, true);
   // street lamps: pole + arm + glowing head
   const poleG = new THREE.CylinderGeometry(0.09, 0.13, 8, 6); poleG.translate(0, 4, 0);
   const poles = new THREE.InstancedMesh(poleG, new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.5, metalness: 0.6 }), lampSpots.length);
@@ -715,6 +743,48 @@ function buildProps() {
     sHead.instanceColor.needsUpdate = true;
   });
   W.anim[W.anim.length - 1](0, 1);
+}
+// Charlotte touches: the four statues at Trade & Tryon, crown billboards on rooftops
+function buildCharlotte() {
+  const sq = W.nodes.find(n => n.x === 0 && n.z === 0);
+  const g = new GB(), bronze = col(0x6b4a2a), stone = col(0xbdb5a6);
+  if (sq) for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const x = sq.x + sx * (sq.v.w / 2 + 3.2), z = sq.z + sz * (sq.h.w / 2 + 3.2), y = SIDEWALK_Y;
+    g.box(x - 1.1, x + 1.1, y, y + 2.4, z - 1.1, z + 1.1, stone, { top: true, roof: g, roofCol: stone });
+    // abstract bronze figure
+    g.box(x - 0.35, x + 0.35, y + 2.4, y + 3.6, z - 0.25, z + 0.25, bronze, { top: true, roof: g, roofCol: bronze });
+    g.box(x - 0.45, x + 0.45, y + 3.6, y + 4.6, z - 0.3, z + 0.3, bronze, { top: true, roof: g, roofCol: bronze });
+    g.box(x - 0.2, x + 0.2, y + 4.6, y + 5.1, z - 0.2, z + 0.2, bronze, { top: true, roof: g, roofCol: bronze });
+    g.box(x + 0.45, x + 0.6, y + 3.8, y + 5.4, z - 0.1, z + 0.1, bronze, { top: true, roof: g, roofCol: bronze });
+    addCollider(x - 1.1, x + 1.1, z - 1.1, z + 1.1, 5, 'statue');
+  }
+  g.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 }));
+  // billboard texture: original crown mark + text
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x2 = c.getContext('2d');
+  const ads = [['QUEEN CITY', '#0b1d3a', '#ffd23f'], ['CLT', '#ffd23f', '#0b1d3a'], ['UPTOWN', '#0f7f86', '#ffffff'], ['SOUTH END', '#c8323c', '#ffffff']];
+  ads.forEach(([t, bg, fg], i) => {
+    const ox = (i % 2) * 512, oy = Math.floor(i / 2) * 256;
+    x2.fillStyle = bg; x2.fillRect(ox, oy, 512, 256);
+    x2.fillStyle = fg; x2.beginPath(); const cx = ox + 90, cy = oy + 128;
+    x2.moveTo(cx - 50, cy + 30); x2.lineTo(cx - 50, cy - 25); x2.lineTo(cx - 25, cy); x2.lineTo(cx, cy - 45); x2.lineTo(cx + 25, cy); x2.lineTo(cx + 50, cy - 25); x2.lineTo(cx + 50, cy + 30); x2.closePath(); x2.fill();
+    x2.font = '900 ' + (t.length > 6 ? 68 : 110) + 'px Anton, Impact, sans-serif'; x2.textBaseline = 'middle'; x2.fillText(t, ox + 160, cy + 4);
+  });
+  const bt = new THREE.CanvasTexture(c); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
+  const bm = new THREE.MeshStandardMaterial({ map: bt, emissiveMap: bt, emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.6 });
+  W.anim.push(() => { bm.emissiveIntensity = 0.12 + nightMix.v * 0.9; });
+  const bb = new THREE.BufferGeometry(), pos = [], uv = [], nor = [], frame = new GB();
+  const cand = W.colliders.filter(o => !o.tag && o.h > 14 && o.h < 70 && o.x1 - o.x0 > 14 && o.z1 - o.z0 > 10);
+  for (let i = 0; i < Math.min(40, cand.length); i++) {
+    const o = cand[Math.floor(Math.random() * cand.length)], ad = i % 4, u0 = (ad % 2) * 0.5, v0 = Math.floor(ad / 2) * 0.5;
+    const w = 12, h = 6, x = (o.x0 + o.x1) / 2, z = o.z1 - 1.5, y = o.h + 2.5;
+    const P = [[x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z]];
+    const U = [[u0, 1 - v0 - 0.5], [u0 + 0.5, 1 - v0 - 0.5], [u0 + 0.5, 1 - v0], [u0, 1 - v0]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...P[k]); uv.push(...U[k]); nor.push(0, 0, 1); }
+    frame.box(x - w / 2 - 0.2, x + w / 2 + 0.2, y - 0.2, y + h + 0.2, z - 0.4, z - 0.05, col(0x2a2d33), { top: true, roof: frame });
+    for (const sx of [-0.35, 0.35]) frame.box(x + sx * w - 0.15, x + sx * w + 0.15, o.h, y, z - 0.6, z - 0.3, col(0x2a2d33));
+  }
+  bb.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bb.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bb.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const bmesh = new THREE.Mesh(bb, bm); scene.add(bmesh); frame.mesh(M.metal, true);
 }
 function buildRails() {
   const bal = new GB(), steel = new GB(), ties = new GB();
@@ -771,6 +841,7 @@ export function updateWorld(dt) {
   for (const f of W.anim) f(G.time, dt);
   const n = nightMix.v;
   for (const k of ['glass', 'office', 'brick', 'apartment']) M[k].emissiveIntensity = n * (k === 'glass' ? 1.6 : 1.3);
+  M.store.emissiveIntensity = 0.25 + n * 1.6;
 }
 // random point on a road lane, away from a position
 export function randomLanePoint(minD, maxD, px, pz, filter) {

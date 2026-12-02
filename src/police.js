@@ -11,7 +11,7 @@ const STARS = [1, 6, 14, 26, 44];
 export const POL = { heat: 0, evade: 0, lastSeen: null, bust: 0, heli: null, spawnT: 0, locked: 0 };
 G.wanted = 0;
 export function crime(heat) {
-  if (G.cutscene || G.player?.dead) return;
+  if (G.cutscene || G.player?.dead || (G.cheats && G.cheats.neverWanted)) return;
   POL.heat = Math.min(80, POL.heat + heat); POL.evade = 0;
   const s = STARS.filter(t => POL.heat >= t).length;
   if (s > G.wanted) { G.wanted = Math.max(G.wanted, s); G.events.emit('wanted', G.wanted); }

@@ -5,12 +5,13 @@ import { smoke, sparks, explosion } from './fx.js';
 import { sfx } from './audio.js';
 
 export const SPECS = {
-  sedan: { maxV: 41, accel: 10, grip: 8.5, steer: 0.62, hp: 100, mass: 1.0, name: 'Bravura Sedan' },
-  coupe: { maxV: 58, accel: 15, grip: 9.5, steer: 0.6, hp: 90, mass: 0.9, name: 'Vortex GT' },
-  suv: { maxV: 38, accel: 8.5, grip: 7.5, steer: 0.55, hp: 130, mass: 1.4, name: 'Piedmont SUV' },
-  pickup: { maxV: 38, accel: 8.5, grip: 7.0, steer: 0.55, hp: 130, mass: 1.4, name: 'Ridgeline Hauler' },
-  van: { maxV: 33, accel: 7, grip: 6.5, steer: 0.5, hp: 140, mass: 1.6, name: 'Courier Van' },
-  police: { maxV: 50, accel: 13, grip: 9.5, steer: 0.62, hp: 150, mass: 1.2, name: 'QCPD Interceptor' },
+  sedan: { maxV: 44, accel: 12.5, grip: 10, steer: 0.6, hp: 100, mass: 1.0, name: 'Bravura Sedan', value: 900 },
+  coupe: { maxV: 62, accel: 18, grip: 11, steer: 0.58, hp: 90, mass: 0.9, name: 'Vortex GT', value: 3500 },
+  suv: { maxV: 41, accel: 11, grip: 9, steer: 0.55, hp: 130, mass: 1.4, name: 'Piedmont SUV', value: 1600 },
+  pickup: { maxV: 40, accel: 11, grip: 8.5, steer: 0.55, hp: 130, mass: 1.4, name: 'Ridgeline Hauler', value: 1400 },
+  van: { maxV: 35, accel: 9, grip: 8, steer: 0.5, hp: 140, mass: 1.6, name: 'Courier Van', value: 1100 },
+  police: { maxV: 52, accel: 15, grip: 11, steer: 0.6, hp: 150, mass: 1.2, name: 'QCPD Interceptor', value: 0 },
+  tank: { maxV: 17, accel: 6, grip: 14, steer: 0.9, hp: 2500, mass: 8, name: 'M-77 Battle Tank', value: 0 },
 };
 const PAINTS = [0x0e0e10, 0xf2f2f2, 0x8c9096, 0x1c2a4a, 0x7a1018, 0x24452f, 0xc9a24a, 0x2d6fb5, 0x5b6770, 0xd7d0c0, 0x3a2a22, 0xb5121b, 0xe36414, 0x1aa39a, 0x5a2b82];
 export const cars = [];
@@ -19,12 +20,18 @@ export class Car {
   constructor(type, x, z, h, paint) {
     this.type = type; this.spec = SPECS[type]; const asset = A.cars[type];
     this.len = asset.len; this.wid = asset.wid;
-    const p = paint ?? (type === 'police' ? 0x0d0f14 : pick(PAINTS));
+    const p = paint ?? (type === 'police' ? 0x0d0f14 : type === 'tank' ? 0x3a4528 : pick(PAINTS));
     this.mat = carMaterial(p, type === 'police' ? 0xf4f4f4 : p);
     this.root = new THREE.Group();
     this.body = new THREE.Mesh(asset.body, this.mat); this.body.castShadow = true; this.body.receiveShadow = true;
     this.root.add(this.body);
     this.wheels = asset.wheels.map(w => { const piv = new THREE.Group(); piv.position.copy(w.pos); const m = new THREE.Mesh(w.geo, this.mat); m.castShadow = true; piv.add(m); this.body.add(piv); return { piv, mesh: m, front: w.name.startsWith('wheel_f'), r: w.pos.y }; });
+    if (asset.turret) {
+      const T = asset.turret; this.turret = new THREE.Group(); this.turret.position.copy(T.pos);
+      const tm = new THREE.Mesh(T.geo, this.mat); tm.castShadow = true; this.turret.add(tm);
+      this.barrel = new THREE.Group(); this.barrel.position.copy(T.barrel.pos); const bm = new THREE.Mesh(T.barrel.geo, this.mat); bm.castShadow = true; this.barrel.add(bm);
+      this.turret.add(this.barrel); this.body.add(this.turret); this.turretYaw = 0; this.barrelPitch = 0; this.shellCool = 0;
+    }
     scene.add(this.root);
     this.x = x; this.z = z; this.h = h; this.y = groundY(x, z); this.vx = 0; this.vz = 0; this.yawRate = 0;
     this.thr = 0; this.str = 0; this.hb = false; this.steerVis = 0; this.vF = 0;
@@ -82,13 +89,13 @@ export class Car {
     else vF -= Math.sign(vF) * Math.min(Math.abs(vF), (1.2 + Math.abs(vF) * 0.08) * dt);
     if (this.hb) { vF -= Math.sign(vF) * Math.min(Math.abs(vF), 9 * dt); this.braking = this.braking || Math.abs(vF) > 1; }
     // lateral grip (drift when handbraking or at very high slip)
-    const grip = this.hb ? 1.4 : sp.grip * (Math.abs(vR) > 9 ? 0.55 : 1);
+    const grip = this.hb ? 1.5 : sp.grip * (Math.abs(vR) > 10 ? 0.6 : 1) * (Math.abs(this.str) < 0.1 ? 1.3 : 1);
     vR *= Math.exp(-grip * dt);
     // steering (speed-sensitive)
     const steerMax = sp.steer / (1 + Math.abs(vF) * 0.035);
-    this.steerVis = damp(this.steerVis, this.str * steerMax, 10, dt);
-    const targetYaw = (vF / (this.len * 0.62)) * Math.tan(this.steerVis) * (this.hb ? 1.45 : 1);
-    this.yawRate = damp(this.yawRate, targetYaw, this.hb ? 4 : 9, dt);
+    this.steerVis = damp(this.steerVis, this.str * steerMax, this.driver === 'player' ? 6.5 : 10, dt);
+    const targetYaw = this.type === 'tank' ? this.steerVis * 1.1 * (vF < -0.5 ? -1 : 1) : (vF / (this.len * 0.62)) * Math.tan(this.steerVis) * (this.hb ? 1.45 : 1);
+    this.yawRate = damp(this.yawRate, targetYaw, this.hb ? 4 : 11, dt);
     this.h += this.yawRate * dt;
     const nfx = Math.sin(this.h), nfz = Math.cos(this.h);
     const prevVx = this.vx, prevVz = this.vz;
@@ -108,7 +115,7 @@ export class Car {
       const into = -(this.vx * nx + this.vz * nz);
       if (into > 0) {
         this.vx += nx * into * 1.25; this.vz += nz * into * 1.25;
-        if (into > 7 && G.time - this.lastHit > 0.3) {
+        if (into > 7 && G.time - this.lastHit > 0.3 && this.type !== 'tank') {
           this.lastHit = G.time; this.damage((into - 6) * 2.6 / this.spec.mass, 'wall'); sparks(this.x - nx * this.wid * 0.5, this.y + 0.6, this.z - nz * this.wid * 0.5, 8);
           if (this.driver === 'player') { sfx('crash', Math.min(1, into / 20)); G.events.emit('playerCrash', into); }
         }
@@ -242,6 +249,7 @@ export function carCollisions() {
           a.vx -= nx * jimp * mb; a.vz -= nz * jimp * mb; b.vx += nx * jimp * ma; b.vz += nz * jimp * ma;
           // spin from off-centre hits
           a.yawRate += (Math.random() - 0.5) * rv * 0.08; b.yawRate += (Math.random() - 0.5) * rv * 0.08;
+          if (a.type === 'tank' || b.type === 'tank') { const o = a.type === 'tank' ? b : a; if (rv > 1.5) { o.damage(rv * 25, a.type === 'tank' ? a : b); o.lastAttacker = G.player && G.player.car && G.player.car.type === 'tank' ? G.player : null; } }
           if (rv > 5) {
             const dmg = (rv - 4) * 2.2;
             a.damage(dmg / ma, b); b.damage(dmg / mb, a);

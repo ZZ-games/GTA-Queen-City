@@ -3,7 +3,7 @@ import { Human, makeLook } from './human.js';
 import { W, collide, groundY, solidAt, zoneName, streetName } from './world.js';
 import { cars, Car } from './vehicles.js';
 import { peds, Actor } from './actors.js';
-import { WEAPONS, ORDER, fire, melee, castShot, pickups, removePickup } from './weapons.js';
+import { WEAPONS, ORDER, fire, melee, castShot, pickups, removePickup, spawnShell } from './weapons.js';
 import { I, took, setTouchMode } from './input.js';
 import { sfx, setEngine } from './audio.js';
 import { dust } from './fx.js';
@@ -34,7 +34,7 @@ export class Player {
     const i = owned.indexOf(this.cur); this.select(owned[(i + dir + owned.length) % owned.length]);
   }
   damage(d, src, explosive) {
-    if (this.dead || G.cutscene || this.god) return;
+    if (this.dead || G.cutscene || this.god || (G.cheats && G.cheats.god)) return;
     if (this.car && !explosive) d *= 0.35;
     if (this.armor > 0) { const a = Math.min(this.armor, d * 0.7); this.armor -= a; d -= a; }
     this.hp -= d; this.hurtT = 0.35; this.regenT = 6; this.human.hit();
@@ -51,7 +51,6 @@ export class Player {
     if (ctl) {
       if (took('nextWeapon')) this.cycle(1); if (took('prevWeapon')) this.cycle(-1);
       for (let i = 0; i < 8; i++) if (took('slot' + i)) { const w = ORDER[i]; if (this.weapons[w]) this.select(w); }
-      if (took('weapon')) this.cycle(1);
       if (took('reload')) this.reload();
       if (took('grenade') && this.weapons.grenade && this.weapons.grenade.clip + this.weapons.grenade.ammo > 0) { const p = this.cur; this.select('grenade'); this.tryFire(true); this.select(p); }
     }
@@ -76,13 +75,13 @@ export class Player {
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const l = Math.hypot(wx, wz);
     const sprint = I.sprint && !aimHeld;
-    const sp = aimHeld ? 2.6 : sprint ? 7.4 : 4.4;
+    const sp = (aimHeld ? 2.6 : sprint ? 7.4 : 4.4) * (G.cheats && G.cheats.fastRun ? 1.7 : 1);
     if (l > 1) { wx /= l; wz /= l; }
     const tvx = wx * sp * Math.min(1, l * 1.2), tvz = wz * sp * Math.min(1, l * 1.2);
     this.vx = damp(this.vx, tvx, this.onGround ? 12 : 2, dt); this.vz = damp(this.vz, tvz, this.onGround ? 12 : 2, dt);
     this.x += this.vx * dt; this.z += this.vz * dt;
     const g = groundY(this.x, this.z);
-    if (ctl && took('jump') && this.onGround) { this.vy = 5.8; this.onGround = false; }
+    if (ctl && took('jump') && this.onGround) { this.vy = G.cheats && G.cheats.superJump ? 16 : 5.8; this.onGround = false; }
     this.vy -= 18 * dt; this.y += this.vy * dt; let landed = 0; if (this.y <= g) { if (!this.onGround) { landed = clamp(-this.vy / 9, 0.2, 1); if (this.vy < -6) dust(this.x, g + 0.1, this.z); } this.y = g; this.vy = 0; this.onGround = true; }
     const r = collide(this.x, this.z, 0.38, this.y + 0.4); this.x = r.x; this.z = r.z;
     // push out of cars; get hit by moving cars
@@ -106,7 +105,8 @@ export class Player {
     const hfx = Math.sin(this.h), hfz = Math.cos(this.h);
     const lf = this.speedNow > 0.2 ? (this.vx * hfx + this.vz * hfz) / this.speedNow : 1, ls = this.speedNow > 0.2 ? (this.vx * hfz - this.vz * hfx) / this.speedNow : 0;
     this.aiming = aiming && this.cur !== 'fists';
-    if (ctl && (I.fire || took('click') && this.cur === 'fists')) this.tryFire(false);
+    if (ctl && (I.fire || took('click') && WEAPONS[this.cur].melee)) this.tryFire(false);
+    if (!I.fire) { this.spinT = 0; this.semiLatch = false; }
     // enter car (contextual prompt only when one is in reach)
     let best = null, bd = 4.2;
     for (const car of cars) { if (car.wreck) continue; const d = Math.hypot(car.x - this.x, car.z - this.z); if (d < bd) { bd = d; best = car; } }
@@ -136,12 +136,13 @@ export class Player {
   tryFire(forceGrenade) {
     if (this.cool > 0 || this.reloadT > 0) return;
     const w = WEAPONS[this.cur];
-    if (w.melee) { this.cool = w.rate; this.punchT = 1; this.punchSide = !this.punchSide; melee(this, this.x, this.z, this.h); return; }
+    if (w.melee) { this.cool = w.rate; this.punchT = 1; this.punchSide = this.cur === 'bat' ? false : !this.punchSide; melee(this, this.x, this.z, this.h, w.dmg); return; }
     const s = this.weapons[this.cur];
     if (s.clip <= 0) { if (s.ammo > 0) this.reload(); else { sfx('empty'); this.cool = 0.3; if (!forceGrenade) this.cycle(-1); } return; }
     if (!w.auto && !forceGrenade && this.semiLatch) return;
+    if (w.spin) { this.spinT = (this.spinT || 0) + (G.dt || 0.016); if (this.spinT < 0.45) return; }
     this.semiLatch = !w.auto;
-    s.clip--; this.cool = w.rate; this.recoil = w.pellets || w.rocket ? 1 : w.auto ? 0.4 : 0.7;
+    if (!(G.cheats && G.cheats.infAmmo)) s.clip--; this.cool = w.rate; this.recoil = w.pellets || w.rocket ? 1 : w.auto ? 0.4 : 0.7;
     const dir = this.aimDir(new THREE.Vector3());
     const mz = new THREE.Vector3();
     if (this.car) mz.set(this.car.x, this.car.y + 1.4, this.car.z).addScaledVector(dir, 1.6);
@@ -189,13 +190,23 @@ export class Player {
     if (ctl) {
       c.thr = I.touch ? (I.brake ? -1 : clamp(I.my * 1.4, -1, 1)) : I.my;
       if (I.touch && !I.brake && I.my === 0 && I.mx !== 0) c.thr = 0.0;
-      c.str = -I.mx; c.hb = I.hb;
+      c.str = -I.mx; c.hb = I.hb && !c.turret;
       if (c.speed < 3 && I.touch === false && !this.toldExit) { }
       if (took('enter')) { this.getOut(); return; }
       if (took('horn')) { sfx('horn'); G.events.emit('horn', c); }
-      // drive-by with one-handed guns
-      const w = WEAPONS[this.cur];
-      if (I.fire && (this.cur === 'pistol' || this.cur === 'smg')) this.tryFire(false);
+      if (c.turret) {
+        // turret follows the camera; fire shells
+        const want = angDiff(c.h, this.cam.yaw + Math.PI);
+        c.turretYaw += angDiff(c.turretYaw, want) * Math.min(1, dt * 2.5); c.turret.rotation.y = c.turretYaw;
+        c.barrelPitch = damp(c.barrelPitch, clamp(-(this.cam.pitch - 0.25) * 0.8, -0.12, 0.35), 4, dt); c.barrel.rotation.x = c.barrelPitch;
+        c.shellCool -= dt;
+        if (I.fire && c.shellCool <= 0) {
+          c.shellCool = G.cheats && G.cheats.infAmmo ? 0.5 : 1.1;
+          const yaw = c.h + c.turretYaw, cp = Math.cos(c.barrelPitch);
+          const dir = new THREE.Vector3(Math.sin(yaw) * cp, Math.sin(c.barrelPitch), Math.cos(yaw) * cp);
+          const tip = new THREE.Vector3(); c.barrel.localToWorld(tip.set(0, 0, 5.6)); spawnShell(this, tip, dir);
+        }
+      } else if (I.fire && WEAPONS[this.cur].cat === 'pistol' || I.fire && this.cur === 'smg') this.tryFire(false);
       if (!I.fire) this.semiLatch = false;
     } else { c.thr = 0; c.str = 0; c.hb = true; }
     const rpm = clamp(Math.abs(c.vF) / c.spec.maxV, 0, 1);
@@ -212,8 +223,8 @@ export class Player {
     if (this.car) {
       const car = this.car;
       tx = car.x; ty = car.y + 1.6; tz = car.z;
-      dist = 5.2 + car.len * 0.55; side = 0;
-      if (G.time - c.lastLook > 1.2 && Math.abs(car.vF) > 2) { const behind = car.h + Math.PI + (car.vF < -1 ? Math.PI : 0); c.yaw += angDiff(c.yaw, behind) * Math.min(1, dt * 2.4); c.pitch = damp(c.pitch, 0.2, 2, dt); }
+      dist = 5.2 + car.len * (car.turret ? 0.9 : 0.55); side = 0; if (car.turret) ty += 1.5;
+      if (!car.turret && G.time - c.lastLook > 1.2 && Math.abs(car.vF) > 2) { const behind = car.h + Math.PI + (car.vF < -1 ? Math.PI : 0); c.yaw += angDiff(c.yaw, behind) * Math.min(1, dt * 2.4); c.pitch = damp(c.pitch, 0.2, 2, dt); }
       fov = 62 + clamp(Math.abs(car.vF) - 10, 0, 40) * 0.45;
     } else {
       tx = this.x; ty = this.y + 1.55; tz = this.z;

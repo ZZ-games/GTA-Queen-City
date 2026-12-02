@@ -6,16 +6,25 @@ import { tracer, muzzle, sparks, blood, explosion, emit, smoke } from './fx.js';
 import { sfx } from './audio.js';
 
 export const WEAPONS = {
-  fists:   { name: 'Fists', slot: 0, melee: true, dmg: 14, rate: 0.45, range: 1.9 },
-  pistol:  { name: 'Pistol', slot: 1, dmg: 26, rate: 0.26, clip: 12, spread: 0.012, range: 90, sound: 'pistol', twoHand: false, price: 400, ammoPrice: 40, ammoPack: 36 },
-  smg:     { name: 'Micro SMG', slot: 2, dmg: 15, rate: 0.075, clip: 30, spread: 0.035, range: 70, sound: 'smg', auto: true, twoHand: false, price: 1500, ammoPrice: 60, ammoPack: 90 },
-  shotgun: { name: 'Pump Shotgun', slot: 3, dmg: 13, pellets: 8, rate: 0.85, clip: 6, spread: 0.075, range: 40, sound: 'shotgun', twoHand: true, price: 2200, ammoPrice: 60, ammoPack: 24 },
-  rifle:   { name: 'Carbine Rifle', slot: 4, dmg: 24, rate: 0.11, clip: 30, spread: 0.018, range: 150, sound: 'rifle', auto: true, twoHand: true, price: 4500, ammoPrice: 90, ammoPack: 90 },
-  sniper:  { name: 'Marksman Sniper', slot: 5, dmg: 140, rate: 1.2, clip: 5, spread: 0.001, range: 400, sound: 'sniper', twoHand: true, scope: 16, price: 8000, ammoPrice: 120, ammoPack: 15 },
-  rpg:     { name: 'RPG', slot: 6, dmg: 220, rate: 1.4, clip: 1, rocket: true, sound: 'rpg', twoHand: true, price: 15000, ammoPrice: 400, ammoPack: 4 },
-  grenade: { name: 'Grenades', slot: 7, dmg: 200, rate: 0.9, clip: 1, thrown: true, price: 1000, ammoPrice: 250, ammoPack: 5 },
+  fists:   { name: 'Fists', cat: 'melee', melee: true, dmg: 14, rate: 0.45, range: 1.9 },
+  bat:     { name: 'Baseball Bat', cat: 'melee', melee: true, dmg: 35, rate: 0.6, range: 2.3, twoHand: false, price: 100, ammoPrice: 0, ammoPack: 0 },
+  pistol:  { name: 'Pistol', cat: 'pistol', dmg: 26, rate: 0.26, clip: 12, spread: 0.012, range: 90, sound: 'pistol', price: 400, ammoPrice: 40, ammoPack: 36 },
+  revolver:{ name: 'Heavy Revolver', cat: 'pistol', dmg: 70, rate: 0.6, clip: 6, spread: 0.01, range: 100, sound: 'shotgun', price: 900, ammoPrice: 60, ammoPack: 24 },
+  smg:     { name: 'Micro SMG', cat: 'smg', dmg: 15, rate: 0.075, clip: 30, spread: 0.035, range: 70, sound: 'smg', auto: true, price: 1500, ammoPrice: 60, ammoPack: 90 },
+  shotgun: { name: 'Pump Shotgun', cat: 'shotgun', dmg: 13, pellets: 8, rate: 0.85, clip: 6, spread: 0.075, range: 40, sound: 'shotgun', twoHand: true, price: 2200, ammoPrice: 60, ammoPack: 24 },
+  rifle:   { name: 'Carbine Rifle', cat: 'rifle', dmg: 24, rate: 0.11, clip: 30, spread: 0.018, range: 150, sound: 'rifle', auto: true, twoHand: true, price: 4500, ammoPrice: 90, ammoPack: 90 },
+  ak:      { name: 'Assault Rifle', cat: 'rifle', dmg: 28, rate: 0.12, clip: 30, spread: 0.026, range: 140, sound: 'rifle', auto: true, twoHand: true, price: 3800, ammoPrice: 90, ammoPack: 90 },
+  lmg:     { name: 'Combat MG', cat: 'heavy', dmg: 24, rate: 0.085, clip: 100, spread: 0.035, range: 130, sound: 'rifle', auto: true, twoHand: true, price: 9000, ammoPrice: 200, ammoPack: 200 },
+  minigun: { name: 'Minigun', cat: 'heavy', dmg: 22, rate: 0.035, clip: 500, spread: 0.045, range: 120, sound: 'smg', auto: true, twoHand: true, spin: true, price: 50000, ammoPrice: 500, ammoPack: 500 },
+  sniper:  { name: 'Marksman Sniper', cat: 'sniper', dmg: 140, rate: 1.2, clip: 5, spread: 0.001, range: 400, sound: 'sniper', twoHand: true, scope: 16, price: 8000, ammoPrice: 120, ammoPack: 15 },
+  heavysniper: { name: 'Heavy Sniper', cat: 'sniper', dmg: 400, rate: 1.6, clip: 6, spread: 0.0005, range: 600, sound: 'sniper', twoHand: true, scope: 10, pierce: true, price: 18000, ammoPrice: 200, ammoPack: 12 },
+  gl:      { name: 'Grenade Launcher', cat: 'explosive', dmg: 180, rate: 0.7, clip: 6, lob: true, sound: 'rpg', twoHand: true, price: 20000, ammoPrice: 300, ammoPack: 12 },
+  rpg:     { name: 'Rocket Launcher', cat: 'explosive', dmg: 220, rate: 1.4, clip: 1, rocket: true, sound: 'rpg', twoHand: true, price: 15000, ammoPrice: 400, ammoPack: 6 },
+  homing:  { name: 'Homing Launcher', cat: 'explosive', dmg: 240, rate: 1.6, clip: 1, rocket: true, homing: true, sound: 'rpg', twoHand: true, price: 30000, ammoPrice: 600, ammoPack: 6 },
+  grenade: { name: 'Grenades', cat: 'thrown', dmg: 200, rate: 0.9, clip: 1, thrown: true, price: 1000, ammoPrice: 250, ammoPack: 5 },
+  molotov: { name: 'Molotov', cat: 'thrown', dmg: 60, rate: 0.9, clip: 1, thrown: true, fire: true, price: 800, ammoPrice: 200, ammoPack: 5 },
 };
-export const ORDER = ['fists', 'pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'rpg', 'grenade'];
+export const ORDER = ['fists', 'bat', 'pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'ak', 'lmg', 'minigun', 'sniper', 'heavysniper', 'gl', 'rpg', 'homing', 'grenade', 'molotov'];
 
 // ray vs actor (head + torso spheres) — returns {t, head}
 function raySphere(o, d, cx, cy, cz, r) {
@@ -69,8 +78,9 @@ const _d = new THREE.Vector3(), _o = new THREE.Vector3();
 // Fire weapon w from muzzle position 'm' (Vector3) along direction 'dir' with origin of aim ray 'aimO'.
 export function fire(shooter, wName, aimO, dir, muzzlePos, accuracy = 1) {
   const w = WEAPONS[wName];
-  if (w.rocket) { spawnRocket(shooter, muzzlePos, dir); sfx('rpg'); muzzle(muzzlePos.x, muzzlePos.y, muzzlePos.z, true); G.events.emit('gunfire', { x: muzzlePos.x, z: muzzlePos.z, src: shooter }); return; }
-  if (w.thrown) { spawnGrenade(shooter, muzzlePos, dir); return; }
+  if (w.lob) { spawnGrenade(shooter, muzzlePos, dir, { speed: 34, up: 3, impact: true, kind: 'gl' }); sfx('rpg'); muzzle(muzzlePos.x, muzzlePos.y, muzzlePos.z, true); return; }
+  if (w.rocket) { spawnRocket(shooter, muzzlePos, dir, w.homing); sfx('rpg'); muzzle(muzzlePos.x, muzzlePos.y, muzzlePos.z, true); G.events.emit('gunfire', { x: muzzlePos.x, z: muzzlePos.z, src: shooter }); return; }
+  if (w.thrown) { spawnGrenade(shooter, muzzlePos, dir, { kind: wName }); return; }
   const n = w.pellets || 1;
   for (let i = 0; i < n; i++) {
     const s = w.spread / accuracy;
@@ -78,6 +88,8 @@ export function fire(shooter, wName, aimO, dir, muzzlePos, accuracy = 1) {
     const hit = castShot(aimO, _d, w.range, shooter);
     const pt = new THREE.Vector3().copy(aimO).addScaledVector(_d, Math.min(hit.t, w.range));
     applyHit(hit, w.dmg, shooter, _d, pt);
+    if (w.pierce && hit.kind === 'actor') { const h2 = castShot(pt.clone().addScaledVector(_d, 0.6), _d, w.range - hit.t, hit.a); if (h2.kind !== 'world') applyHit(h2, w.dmg, shooter, _d, pt); }
+    if (shooter === G.player && G.cheats && G.cheats.explosive && hit.t < w.range) { G.events.emit('explosion', { x: pt.x, y: pt.y, z: pt.z, r: 4, dmg: 70, src: shooter }); explosion(pt.x, pt.y, pt.z, 0.45); }
     if (i < 3) tracer(muzzlePos.x, muzzlePos.y, muzzlePos.z, pt.x, pt.y, pt.z);
   }
   muzzle(muzzlePos.x, muzzlePos.y, muzzlePos.z, w.pellets || wName === 'sniper');
@@ -85,28 +97,35 @@ export function fire(shooter, wName, aimO, dir, muzzlePos, accuracy = 1) {
   sfx(w.sound, clamp(1.3 - dist / 120, 0.1, 1));
   G.events.emit('gunfire', { x: muzzlePos.x, z: muzzlePos.z, src: shooter });
 }
-export function melee(shooter, x, z, h) {
+export function melee(shooter, x, z, h, dmg = WEAPONS.fists.dmg) {
   const fx = Math.sin(h), fz = Math.cos(h); let best = null, bd = 2.2;
   for (const a of G.peds) { if (a === shooter || a.dead) continue; const dx = a.x - x, dz = a.z - z, d = hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.4) { bd = d; best = a; } }
   if (shooter !== G.player && G.player && !G.player.car) { const dx = G.player.x - x, dz = G.player.z - z, d = hypot(dx, dz); if (d < 1.9 && (dx * fx + dz * fz) / (d || 1) > 0.4) { G.player.damage(WEAPONS.fists.dmg * 0.6, shooter); sfx('punch'); return; } }
-  if (best) { best.damage(WEAPONS.fists.dmg, shooter, new THREE.Vector3(fx, 0, fz)); sfx('punch'); }
+  if (best) { best.damage(dmg, shooter, new THREE.Vector3(fx, 0, fz).multiplyScalar(dmg > 20 ? 4 : 1)); sfx('punch'); }
 }
 // ---------- projectiles ----------
 const projs = [];
-function spawnRocket(src, m, dir) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 8).rotateX(Math.PI / 2), weaponMat); mesh.position.copy(m); scene.add(mesh);
-  projs.push({ kind: 'rocket', src, mesh, p: m.clone(), v: dir.clone().multiplyScalar(70), life: 6 });
+function spawnRocket(src, m, dir, homing, o = {}) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(o.r || 0.06, (o.r || 0.06) * 1.3, o.len || 0.7, 8).rotateX(Math.PI / 2), weaponMat); mesh.position.copy(m); scene.add(mesh);
+  let target = null;
+  if (homing) { let bs = 0.85; for (const c of cars) { if (c.wreck || c === (src && src.car)) continue; const dx = c.x - m.x, dz = c.z - m.z, d = Math.hypot(dx, dz); if (d > 260 || d < 4) continue; const s = (dx * dir.x + dz * dir.z) / d; if (s > bs) { bs = s; target = c; } } for (const t of G.extraTargets || []) { const d = Math.hypot(t.x - m.x, t.y - m.y, t.z - m.z); const s = ((t.x - m.x) * dir.x + (t.y - m.y) * dir.y + (t.z - m.z) * dir.z) / d; if (s > 0.8) target = t; } }
+  projs.push({ kind: 'rocket', src, mesh, p: m.clone(), v: dir.clone().multiplyScalar(o.speed || 70), life: 6, target, dmg: o.dmg, r: o.blast });
 }
-function spawnGrenade(src, m, dir) {
-  const mesh = new THREE.Mesh(A.weapons.grenade, weaponMat); mesh.position.copy(m); scene.add(mesh);
-  const v = dir.clone().multiplyScalar(19); v.y += 5.5;
-  projs.push({ kind: 'grenade', src, mesh, p: m.clone(), v, life: 2.6 });
+export function spawnShell(src, m, dir) { spawnRocket(src, m, dir, false, { speed: 130, r: 0.12, len: 0.9, dmg: 320, blast: 10 }); muzzle(m.x, m.y, m.z, true); explosionSmall(m); sfx('boom', 0.7); G.shake = Math.max(G.shake || 0, 0.6); G.events.emit('gunfire', { x: m.x, z: m.z, src }); }
+function explosionSmall(m) { for (let i = 0; i < 8; i++) emit('smk', m.x, m.y, m.z, { life: 1.2, s0: 1, s1: 4, c: [0.6, 0.6, 0.6], a: 0.5, vx: rand(-2, 2), vy: rand(0, 2), vz: rand(-2, 2) }); }
+function spawnGrenade(src, m, dir, o = {}) {
+  const mesh = new THREE.Mesh(A.weapons[o.kind === 'molotov' ? 'molotov' : 'grenade'], weaponMat); mesh.position.copy(m); scene.add(mesh);
+  const v = dir.clone().multiplyScalar(o.speed || 19); v.y += o.up ?? 5.5;
+  projs.push({ kind: o.kind || 'grenade', src, mesh, p: m.clone(), v, life: o.impact ? 5 : 2.6, impact: o.impact || o.kind === 'molotov' });
 }
+const fires = [];
+function startFire(x, y, z, src) { fires.push({ x, z, y: groundY(x, z), t: 7, src }); sfx('boom', 0.4); }
 export function updateProjectiles(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
     const q = projs[i]; q.life -= dt;
     let boom = q.life <= 0;
     if (q.kind === 'rocket') {
+      if (q.target && !q.target.wreck) { const t = q.target, ty = (t.y || 0) + 1; const want = new THREE.Vector3(t.x - q.p.x, ty - q.p.y, t.z - q.p.z).normalize().multiplyScalar(q.v.length()); q.v.lerp(want, Math.min(1, dt * 3.5)); }
       const step = q.v.length() * dt, d = q.v.clone().normalize();
       const hit = castShot(q.p, d, step + 0.5, q.src);
       if (hit.t < step + 0.5) { q.p.addScaledVector(d, hit.t); boom = true; } else q.p.addScaledVector(q.v, dt);
@@ -116,13 +135,27 @@ export function updateProjectiles(dt) {
     } else {
       q.v.y -= 20 * dt; const nx = q.p.x + q.v.x * dt, nz = q.p.z + q.v.z * dt; let ny = q.p.y + q.v.y * dt;
       const g = groundY(nx, nz) + 0.06;
-      if (ny < g) { ny = g; q.v.y = Math.abs(q.v.y) * 0.35; q.v.x *= 0.6; q.v.z *= 0.6; }
-      const r = collide(nx, nz, 0.15, ny);
+      if (ny < g) { if (q.impact) boom = true; ny = g; q.v.y = Math.abs(q.v.y) * 0.35; q.v.x *= 0.6; q.v.z *= 0.6; }
+      const r = collide(nx, nz, 0.15, ny); if (r.hit && q.impact) boom = true;
+      if (q.impact && !boom) { const h = castShot(q.p, q.v.clone().normalize(), q.v.length() * dt + 0.4, q.src); if (h.kind !== 'world' && h.t < q.v.length() * dt + 0.4) boom = true; }
       if (r.hit) { const l = hypot(r.nx, r.nz) || 1, vn = (q.v.x * r.nx + q.v.z * r.nz) / l; q.v.x -= 1.6 * vn * r.nx / l; q.v.z -= 1.6 * vn * r.nz / l; }
       q.p.set(r.x, ny, r.z); q.mesh.rotation.x += dt * 8;
     }
     q.mesh.position.copy(q.p);
-    if (boom) { G.events.emit('explosion', { x: q.p.x, y: q.p.y, z: q.p.z, r: 8, dmg: WEAPONS[q.kind === 'rocket' ? 'rpg' : 'grenade'].dmg, src: q.src }); explosion(q.p.x, q.p.y, q.p.z, 1); sfx('boom'); scene.remove(q.mesh); projs.splice(i, 1); }
+    if (boom) {
+      scene.remove(q.mesh); projs.splice(i, 1);
+      if (q.kind === 'molotov') { startFire(q.p.x, q.p.y, q.p.z, q.src); continue; }
+      const dmg = q.dmg || WEAPONS[q.kind === 'rocket' ? 'rpg' : q.kind === 'gl' ? 'gl' : 'grenade'].dmg;
+      G.events.emit('explosion', { x: q.p.x, y: q.p.y, z: q.p.z, r: q.r || 8, dmg, src: q.src }); explosion(q.p.x, q.p.y, q.p.z, q.r ? 1.5 : 1); sfx('boom');
+    }
+  }
+  // molotov fires: burn anything standing in them
+  for (let i = fires.length - 1; i >= 0; i--) {
+    const f = fires[i]; f.t -= dt; if (f.t <= 0) { fires.splice(i, 1); continue; }
+    for (let k = 0; k < 3; k++) { const a = Math.random() * 6.28, r = Math.random() * 3.5; smoke(f.x + Math.cos(a) * r, f.y + 0.2, f.z + Math.sin(a) * r, true, true); }
+    for (const a of G.peds) if (!a.dead && Math.hypot(a.x - f.x, a.z - f.z) < 3.8) { a.damage(30 * dt, f.src); a.flee = 5; a.fleeFrom = f; }
+    for (const c of cars) if (Math.hypot(c.x - f.x, c.z - f.z) < 3.5) c.damage(12 * dt, f.src);
+    const P = G.player; if (P && !P.car && Math.hypot(P.x - f.x, P.z - f.z) < 3.5) P.damage(18 * dt, f.src);
   }
 }
 // explosion damage handler

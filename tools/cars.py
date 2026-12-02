@@ -33,7 +33,7 @@ def interp(pts, u):
     return pts[-1][1]
 
 def body(spec):
-    L = spec['L']; belt = spec['belt']; NR = 34; NP = 24
+    L = spec['L']; belt = spec['belt']; NR = 44; NP = 28
     us = [ (1-math.cos(math.pi*i/(NR-1)))/2 for i in range(NR) ]
     bm = bmesh.new(); rings = []
     for u in us:
@@ -94,14 +94,10 @@ def assign(ob, spec):
     for f in me.polygons:
         c = f.center; n = f.normal; u = 0.5 - c.y/L
         idx = 0
-        if c.z > belt+0.02 and c0 < u < c1 and n.z < 0.82: idx = 2
-        elif c.z < 0.43: idx = 3
-        elif n.y < -0.55 and c.z < spec['nose']-0.05 and c.z > spec['nose']-0.27 and abs(c.x) > 0.42: idx = 4
-        elif n.y < -0.55 and c.z < spec['nose']-0.22: idx = 3
-        elif n.y > 0.5 and c.z > spec['tail']-0.2 and c.z < spec['tail'] and abs(c.x) > 0.38: idx = 5
-        elif n.y > 0.5 and c.z < 0.55: idx = 3
-        elif abs(c.z-belt) < 0.035 and abs(n.x) > 0.5 and c0 < u < c1: idx = 6
-        elif d0 < u < d1 and c.z < belt and c.z > 0.45 and abs(n.x) > 0.3: idx = 1
+        if c.z > belt+0.02 and c0 < u < c1 and n.z < 0.82: idx = 2            # glass
+        elif c.z < 0.40 and (abs(n.x) > 0.4 or abs(n.y) > 0.4 or n.z < -0.3): idx = 3  # sills / underbody
+        elif spec.get('lightbar') and d0 < u < d1 and 0.45 < c.z < belt and abs(n.x) > 0.6: idx = 1  # police doors
+        elif abs(c.z-belt) < 0.03 and abs(n.x) > 0.6 and c0 < u < c1: idx = 3  # window seal
         f.material_index = idx
 
 def box(name, size, loc, mat, bevel=0.02, parent=None):
@@ -116,23 +112,68 @@ def box(name, size, loc, mat, bevel=0.02, parent=None):
     if parent: o.parent = parent
     return o
 
-def wheel(name, loc, r, w):
-    tire = M('Tire', (0.025, 0.025, 0.028), 0, 0.85)
-    rim = M('Rim', (0.75, 0.76, 0.8), 1, 0.25)
+def wheel(name, loc, r, w, caliper=(0.15, 0.15, 0.16)):
+    tire = M('Tire', (0.02, 0.02, 0.022), 0, 0.9)
+    rim = M('Rim', (0.72, 0.73, 0.77), 1, 0.22)
+    dark = M('RimDark', (0.08, 0.08, 0.09), 0.8, 0.35)
     emp = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(emp); emp.location = loc
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=r, depth=w, rotation=(0, math.pi/2, 0))
+    side = 1 if loc[0] > 0 else -1
+    # tire: torus-like profile via beveled cylinder with inner hole
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=r, depth=w, rotation=(0, math.pi/2, 0))
     t = bpy.context.active_object; t.name = name+'_tire'
-    b = t.modifiers.new('b', 'BEVEL'); b.width = 0.06; b.segments = 3; bpy.ops.object.modifier_apply(modifier='b')
+    b = t.modifiers.new('b', 'BEVEL'); b.width = 0.07; b.segments = 4; b.limit_method = 'ANGLE'; bpy.ops.object.modifier_apply(modifier='b')
     for p in t.data.polygons: p.use_smooth = True
     t.data.materials.append(tire); t.parent = emp
-    side = 1 if loc[0] > 0 else -1
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r*0.66, depth=w*0.4, location=(side*w*0.32, 0, 0), rotation=(0, math.pi/2, 0))
-    rr = bpy.context.active_object; rr.name = name+'_rim'; rr.data.materials.append(rim); rr.parent = emp
-    for k in range(5):
-        a = k*2*math.pi/5
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(side*w*0.52, math.cos(a)*r*0.3, math.sin(a)*r*0.3), rotation=(a, 0, 0))
-        s = bpy.context.active_object; s.scale = (0.03, 0.09, r*0.62); s.data.materials.append(rim); s.parent = emp
+    # dished rim face (outer side), barrel, hub and multi-spoke pattern
+    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=r*0.7, depth=w*0.12, location=(side*w*0.43, 0, 0), rotation=(0, math.pi/2, 0))
+    o = bpy.context.active_object; o.data.materials.append(dark); o.parent = emp
+    bpy.ops.mesh.primitive_torus_add(major_radius=r*0.66, minor_radius=0.025, major_segments=32, minor_segments=6, location=(side*w*0.5, 0, 0), rotation=(0, math.pi/2, 0))
+    o = bpy.context.active_object; o.data.materials.append(rim); o.parent = emp
+    for p in o.data.polygons: p.use_smooth = True
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=r*0.16, depth=w*0.2, location=(side*w*0.5, 0, 0), rotation=(0, math.pi/2, 0))
+    o = bpy.context.active_object; o.data.materials.append(rim); o.parent = emp
+    n = 7
+    for k in range(n):
+        a = k*2*math.pi/n
+        for da in (-0.09, 0.09):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(side*w*0.5, math.cos(a+da)*r*0.4, math.sin(a+da)*r*0.4), rotation=(a+da, 0, 0))
+            s2 = bpy.context.active_object; s2.scale = (0.035, 0.035, r*0.5); s2.data.materials.append(rim); s2.parent = emp
+    # brake disc + caliper (visible through spokes)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r*0.55, depth=0.03, location=(side*w*0.25, 0, 0), rotation=(0, math.pi/2, 0))
+    o = bpy.context.active_object; o.data.materials.append(M('Disc', (0.45, 0.45, 0.47), 0.9, 0.4)); o.parent = emp
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(side*w*0.3, -r*0.25, r*0.38)); o = bpy.context.active_object; o.scale = (0.06, 0.16, 0.1)
+    o.data.materials.append(M('Caliper', caliper, 0.3, 0.4)); o.parent = emp
     return emp
+
+def details(spec, root, W):
+    """Separate light units, grille, bumpers, plates, handles: crisp parts instead of painted faces."""
+    L = spec['L']; nose = spec['nose']; tail = spec['tail']
+    lf = bpy.data.materials.get('LightF') or M('LightF', (1, 0.97, 0.85), 0, 0.2, emit=(1, 0.95, 0.8))
+    lr = bpy.data.materials.get('LightR') or M('LightR', (0.8, 0.02, 0.03), 0, 0.2, emit=(1, 0.05, 0.05))
+    trim = bpy.data.materials['Trim']; chrome = bpy.data.materials['Chrome']
+    plate = M('Plate', (0.92, 0.92, 0.9), 0, 0.5)
+    wf = interp(spec['w'], 0.975); wr = interp(spec['w'], 0.03)
+    yF = -L/2 + 0.07; yR = L/2 - 0.06
+    hz = nose - 0.12
+    for sx in (-1, 1):
+        box('head', (0.36, 0.16, 0.12), (sx*(wf-0.28), yF, hz), lf, 0.03, root)
+        box('headbez', (0.4, 0.13, 0.15), (sx*(wf-0.28), yF+0.035, hz), trim, 0.03, root)
+        box('drl', (0.3, 0.03, 0.025), (sx*(wf-0.3), yF-0.01, hz-0.09), lf, 0.008, root)
+        box('tail', (0.42, 0.1, 0.13), (sx*(wr-0.26), yR, tail-0.12), lr, 0.025, root)
+        box('fog', (0.12, 0.05, 0.06), (sx*(wf-0.3), yF-0.02, 0.42), lf, 0.01, root)
+        # door handles
+        hy = L*(0.5-(spec['cabin'][0]+spec['cabin'][1])/2)
+        box('handle', (0.03, 0.14, 0.03), (sx*(W*0.99), hy, spec['belt']-0.1), chrome, 0.008, root)
+    if spec.get('lightbarTail', True):
+        box('tailbar', (W*0.7, 0.05, 0.04), (0, yR+0.02, tail-0.07), lr, 0.01, root)
+    gz = nose - 0.3
+    box('grille', (W*0.62, 0.1, 0.18), (0, yF-0.01, gz), trim, 0.02, root)
+    box('grillebar', (W*0.62, 0.11, 0.02), (0, yF-0.015, gz+0.04), chrome, 0.005, root)
+    box('bumperF', (W*1.72, 0.14, 0.16), (0, -L/2+0.12, 0.38), trim, 0.04, root)
+    box('bumperR', (W*1.72, 0.14, 0.16), (0, L/2-0.12, 0.4), trim, 0.04, root)
+    box('plateF', (0.5, 0.02, 0.12), (0, -L/2+0.04, 0.5), plate, 0.005, root)
+    box('plateR', (0.5, 0.02, 0.12), (0, L/2-0.02, tail-0.32), plate, 0.005, root)
+    for sx in (-1, 1): box('skirt', (0.06, L*0.42, 0.08), (sx*(W*0.98), 0, 0.38), trim, 0.02, root)
 
 def build(kind, spec):
     clear()
@@ -143,7 +184,8 @@ def build(kind, spec):
     for (wy, wr) in spec['wheels']:
         for sx in (-1, 1):
             nm = ('wheel_f' if wy < 0 else 'wheel_r') + ('l' if sx < 0 else 'r')
-            wheel(nm, (sx*(W-0.13), wy, wr), wr, 0.26).parent = root
+            wheel(nm, (sx*(W-0.15), wy, wr), wr, 0.27, (0.75, 0.08, 0.06) if kind == 'coupe' else (0.15, 0.15, 0.16)).parent = root
+    details(spec, root, W)
     for sx in (-1, 1):  # mirrors
         y = spec['L']*(0.5-spec['cabin'][1])+0.25
         box('mirror', (0.18, 0.1, 0.1), (sx*(W*0.86+0.06), y, spec['belt']+0.1), bpy.data.materials['Paint'], 0.02, root)

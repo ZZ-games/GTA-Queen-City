@@ -1,4 +1,4 @@
-import { THREE, rand, pick } from './core.js';
+import { THREE, rand, pick, G } from './core.js';
 
 function cv(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function tex(c, rep = true, srgb = true) {
@@ -15,6 +15,17 @@ function noise(g, w, h, amt, base, n = 9000, size = 2) {
     g.fillRect(Math.random() * w, Math.random() * h, size * Math.random() + 0.5, size * Math.random() + 0.5);
   }
 }
+// height canvas -> tangent-space normal map
+function normalMap(hc, strength = 2) {
+  const w = hc.width, h = hc.height, src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+  const [c, g] = cv(w, h); const out = g.createImageData(w, h); const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    out.data[i] = (-dx / l * 0.5 + 0.5) * 255; out.data[i + 1] = (dy / l * 0.5 + 0.5) * 255; out.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; out.data[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0); return tex(c, true, false);
+}
 export function makeTextures() {
   const T = {};
   // asphalt: noise + patches + cracks, plus a roughness map (darker = wetter/smoother)
@@ -28,12 +39,13 @@ export function makeTextures() {
     const [r, rg] = cv(256); noise(rg, 256, 256, 0.35, '#c8c8c8', 4000, 6);
     for (let i = 0; i < 5; i++) { rg.fillStyle = 'rgba(90,90,90,0.35)'; rg.beginPath(); rg.ellipse(rand(0, 256), rand(0, 256), rand(10, 30), rand(6, 18), 0, 0, 7); rg.fill(); }
     T.asphaltRough = tex(r, true, false);
+    T.asphaltN = normalMap(c, 1.2);
   }
   { // concrete sidewalk (6m tile)
     const [c, g] = cv(512); noise(g, 512, 512, 0.1, '#a9a49b', 15000, 2);
     g.strokeStyle = 'rgba(60,55,50,0.45)'; g.lineWidth = 2;
     for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
-    T.sidewalk = tex(c);
+    T.sidewalk = tex(c); T.sidewalkN = normalMap(c, 2.5);
   }
   { // freeway concrete
     const [c, g] = cv(512); noise(g, 512, 512, 0.12, '#8d8a84', 18000, 2);
@@ -53,9 +65,15 @@ export function makeTextures() {
     const [c, g] = cv(256); noise(g, 256, 256, 0.4, '#6d665e', 12000, 3); T.ballast = tex(c);
   }
   // ---- facades: each texture = 4 cells x 4 floors. returns [map, emissive]
+  const FS = G.qualityName === 'high' ? 1024 : 512;
   function facade(style) {
-    const S = 512, cw = S / 4, fh = S / 4;
-    const [a, g] = cv(S), [e, ge] = cv(S);
+    const S = FS, cw = S / 4, fh = S / 4, k = S / 512;
+    const [a, g0] = cv(S), [e, ge0] = cv(S), [hc, gh] = cv(S);
+    gh.fillStyle = '#e0e0e0'; gh.fillRect(0, 0, S, S);
+    // draw in 512-space; height canvas mirrors window rects as recesses
+    g0.save(); g0.scale(k, k); ge0.save(); ge0.scale(k, k); gh.save(); gh.scale(k, k);
+    const g = new Proxy(g0, { get(t, p) { const v = t[p]; if (p === 'fillRect') return (x, y, w, h) => { t.fillRect(x, y, w, h); const f = String(t.fillStyle); if (/^#(1|2|0)|rgb\(\s*(1|2|3|4)\d,/.test(f)) { gh.fillStyle = '#5a5a5a'; gh.fillRect(x, y, w, h); } }; return typeof v === 'function' ? v.bind(t) : v; }, set(t, p, v) { t[p] = v; return true; } });
+    const ge = ge0;
     ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
     const lit = () => Math.random() < 0.33;
     const warm = () => pick(['#ffd79a', '#ffe7bd', '#fff1d8', '#cfe8ff', '#ffc98a']);
@@ -95,10 +113,32 @@ export function makeTextures() {
         if (lit()) { ge.fillStyle = warm(); ge.fillRect(k * cw + 14, r * fh + 14, cw - 28, fh - 34); }
       }
     }
-    const m = tex(a), em = tex(e); m.generateMipmaps = true; return [m, em];
+    // mullions / frames read as raised in the height map for glass
+    if (style === 'glass') { gh.fillStyle = '#ffffff'; for (let r = 0; r < 4; r++) gh.fillRect(0, r * 128 + 123, 512, 5); for (let q = 0; q < 4; q++) gh.fillRect(q * 128, 0, 3, 512); }
+    g0.restore(); ge0.restore(); gh.restore();
+    const m = tex(a), em = tex(e); m.generateMipmaps = true; return [m, em, normalMap(hc, style === 'glass' ? 1.2 : 3)];
   }
   T.facades = {};
   for (const s of ['glass', 'office', 'brick', 'apartment']) T.facades[s] = facade(s);
+  // ground-floor storefronts: 4 bays x 1 storey (512x256)
+  {
+    const [a, g] = cv(512, 256), [e, ge] = cv(512, 256), [hc, gh] = cv(512, 256);
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 256); ge.fillStyle = '#000'; ge.fillRect(0, 0, 512, 256); gh.fillStyle = '#e0e0e0'; gh.fillRect(0, 0, 512, 256);
+    const signs = ['#c8323c', '#2a5fb8', '#1e8a56', '#e2a21b', '#7a3fb0', '#d9622b', '#1c1c1c', '#0f8f9a'];
+    for (let k = 0; k < 4; k++) {
+      const x = k * 128;
+      g.fillStyle = '#d8d2c6'; g.fillRect(x, 0, 128, 256);
+      const sc = pick(signs); g.fillStyle = sc; g.fillRect(x + 6, 18, 116, 34); ge.fillStyle = sc; ge.globalAlpha = 0.9; ge.fillRect(x + 6, 18, 116, 34); ge.globalAlpha = 1;
+      g.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 6; i++) g.fillRect(x + 20 + i * 15, 30, 10, 10);
+      g.fillStyle = '#20262d'; g.fillRect(x + 8, 64, 112, 186); gh.fillStyle = '#505050'; gh.fillRect(x + 8, 64, 112, 186);
+      const gr = g.createLinearGradient(x, 64, x + 128, 250); gr.addColorStop(0, 'rgba(180,210,235,0.45)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(180,210,235,0.3)'); g.fillStyle = gr; g.fillRect(x + 8, 64, 112, 186);
+      g.fillStyle = '#3a3f46'; g.fillRect(x + 62, 64, 4, 186); g.fillRect(x + 8, 160, 112, 4);
+      ge.fillStyle = pick(['#ffd9a0', '#ffe6c4', '#fff1dc', '#d8ecff']); ge.globalAlpha = Math.random() < 0.8 ? 0.75 : 0.15; ge.fillRect(x + 10, 66, 108, 182); ge.globalAlpha = 1;
+      // displays / shelves silhouettes
+      g.fillStyle = 'rgba(30,30,30,0.5)'; for (let i = 0; i < 3; i++) g.fillRect(x + 14 + i * 36, 200, 24, 46);
+    }
+    T.store = [tex(a), tex(e), normalMap(hc, 3)];
+  }
   // glow sprite (lamps, sirens, coronas)
   { const [c, g] = cv(64); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); T.glow = tex(c, false); }
   { // smoke puff

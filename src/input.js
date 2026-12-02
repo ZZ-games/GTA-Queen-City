@@ -6,7 +6,7 @@ export const press = (a) => I.pressed.add(a);
 export const took = (a) => { if (I.pressed.has(a)) { I.pressed.delete(a); return true; } return false; };
 export function endFrame() { I.lookX = 0; I.lookY = 0; I.pressed.clear(); }
 
-const KEYMAP = { KeyF: 'enter', KeyR: 'reload', KeyQ: 'prevWeapon', KeyE: 'nextWeapon', KeyH: 'horn', KeyB: 'radio', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Enter: 'skip', KeyC: 'camera', KeyG: 'grenade', Tab: 'map' };
+const KEYMAP = { KeyF: 'enter', KeyR: 'reload', KeyQ: 'prevWeapon', KeyE: 'nextWeapon', KeyH: 'horn', KeyB: 'radio', KeyM: 'map', Escape: 'pause', KeyP: 'pause', Enter: 'skip', KeyC: 'camera', KeyG: 'grenade', Tab: 'wheel', KeyT: 'sandbox' };
 export function initInput(canvas) {
   addEventListener('keydown', e => {
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();

@@ -98,7 +98,7 @@ body.touch.incar .btn[data-btn=brake],body.touch.incar .btn[data-btn=radio],body
 body.touch.incar .btn[data-btn=reload],body.touch.incar .btn[data-btn=aim]{display:none}
 body.touch.incar .btn[data-btn=jump]{right:calc(250px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom))}
 body.touch #help{top:auto;bottom:calc(210px + env(safe-area-inset-bottom))}
-body.touch #loc{bottom:auto;top:calc(54px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right))}body.touch #tr{top:calc(150px + env(safe-area-inset-top))}
+body.touch #loc{bottom:auto;top:calc(54px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right))}body.touch #tr{top:calc(16px + env(safe-area-inset-top));right:auto;left:calc(22px + env(safe-area-inset-left));text-align:left}
 body.touch #minimapwrap{width:220px}body.touch #mini{width:220px;height:150px}
 @media (max-width:700px){#mini{width:180px!important;height:120px!important}#minimapwrap{width:180px!important}#cash{font-size:28px}}
 
@@ -143,6 +143,25 @@ body.touch #minimapwrap{width:220px}body.touch #mini{width:220px;height:150px}
 #skiphint{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(12vh + 14px);z-index:4;font:700 15px Rajdhani;letter-spacing:2px;opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 2px 4px #000}
 /* portrait iPad: tighten HUD */
 @media (orientation:portrait){#mini{width:170px!important;height:120px!important}#minimapwrap{width:170px!important}#sub{font-size:19px}#zone{font-size:20px}}
+
+#touchMenu{position:fixed;z-index:3;top:calc(14px + env(safe-area-inset-top));left:calc(50% + 30px);width:40px;height:34px;border-radius:16px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);color:#fff;font:700 17px Rajdhani;display:none;touch-action:manipulation}
+body.touch #touchMenu{display:block}body.touch #touchPause{left:calc(50% - 30px)}
+#sandbox{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:rgba(6,8,12,.55)}
+#sandbox.show{display:flex}
+#sbbox{width:min(94vw,760px);max-height:calc(var(--vh,100dvh) * .86);display:flex;flex-direction:column;background:rgba(14,17,24,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;border:1px solid rgba(255,255,255,.12)}
+#sbhead{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.1)}#sbhead b{font:400 28px Anton,Impact,sans-serif;letter-spacing:2px;color:#ffd23f}
+#sbclose{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:20px;touch-action:manipulation}
+#sbbody{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 18px 18px;touch-action:pan-y}
+#sbbody h4{font:700 15px Rajdhani;letter-spacing:3px;opacity:.6;margin:14px 0 8px;text-transform:uppercase}
+.sbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sbbtn{min-height:50px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;font:700 16px Rajdhani;touch-action:manipulation}
+.sbbtn.on{background:#ffd23f;color:#111;border-color:#ffd23f}.sbbtn:active{transform:scale(.97)}
+#wheel{position:fixed;inset:0;z-index:12;display:none;background:radial-gradient(circle,rgba(0,0,0,.35),rgba(0,0,0,.7))}
+#wheel.show{display:block}
+.wslot{position:absolute;transform:translate(-50%,-50%);width:min(108px,15vmin);height:min(108px,15vmin);border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,24,32,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 min(13px,2vmin) Rajdhani;text-align:center;padding:6px;touch-action:manipulation;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.wslot small{opacity:.7;font-size:.9em;margin-top:2px}.wslot.cur{border-color:#ffd23f;background:rgba(255,210,63,.25)}.wslot.locked{opacity:.35}.wslot:active{transform:translate(-50%,-50%) scale(.94)}
+#wheelcenter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(180px,26vmin);height:min(180px,26vmin);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,12,18,.8);border:2px solid rgba(255,255,255,.2);text-align:center}
+#wheelcenter b{font:400 min(22px,3.4vmin) Anton,Impact,sans-serif;letter-spacing:1px;color:#ffd23f}#wheelcenter small{font:600 13px Rajdhani;opacity:.6}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="letterbox"></div>
@@ -161,21 +180,20 @@ body.touch #minimapwrap{width:220px}body.touch #mini{width:220px;height:150px}
 <div class="hud" id="big"></div>
 <div class="hud" id="evade"></div>
 <div id="sub" class="hud"></div>
-<div id="skiphint">TAP TO SKIP ›</div>
 <div id="err"></div>
 <div id="touch"><div id="touchlayer"></div><div id="stick"><div id="knob"></div></div>
   <div class="btn hide" data-btn="fire"></div><div class="btn hide" data-btn="aim">AIM</div><div class="btn" data-btn="jump">JUMP</div>
-  <div class="btn hide" data-btn="enter">ENTER</div><div class="btn hide" data-btn="weapon">⟳</div><div class="btn hide" data-btn="reload">RELOAD</div>
+  <div class="btn hide" data-btn="enter">ENTER</div><div class="btn hide" data-btn="weapon">GUNS</div><div class="btn hide" data-btn="reload">RELOAD</div>
   <div class="btn" data-btn="brake">BRAKE</div><div class="btn" data-btn="radio">FM</div><div class="btn" data-btn="horn">HORN</div>
-  <button id="touchPause">II</button>
+  <button id="touchPause">II</button><button id="touchMenu">☰</button>
 </div>
 <div id="loading"><div class="logo">QUEEN<br>CITY</div><div class="tag">CHARLOTTE · NORTH CAROLINA</div><div id="loadtrack"><div id="loadbar"></div></div><div id="loadmsg">Loading…</div></div>
 <div id="title"><div class="logo">QUEEN<br>CITY</div><div class="tag">CHARLOTTE · NORTH CAROLINA</div>
   <button class="mbtn" id="btnContinue">CONTINUE</button><button class="mbtn" id="btnNew">NEW GAME</button>
   <div class="qrow">GRAPHICS <button data-q="low">LOW</button><button data-q="medium">MEDIUM</button><button data-q="high">HIGH</button></div>
-  <div class="credit">An original open-world game. Uptown street grid, landmarks, rail lines and parks mapped from real Charlotte coordinates and Mecklenburg County GIS open data (MIT). All characters, companies and events are fictional.</div>
+  <div class="credit">An original open-world game. Uptown street grid, landmarks, rail lines and parks mapped from real Charlotte coordinates and Mecklenburg County GIS open data (MIT). All companies and characters are fictional.</div>
 </div>
-<div id="pause"><div class="tabs"><button data-tab="map" class="sel">MAP</button><button data-tab="brief">BRIEF</button><button data-tab="settings">SETTINGS</button><button data-tab="controls">CONTROLS</button></div>
+<div id="pause"><div class="tabs"><button data-tab="map" class="sel">MAP</button><button data-tab="brief">STATS</button><button data-tab="settings">SETTINGS</button><button data-tab="controls">CONTROLS</button></div>
   <div class="panel">
     <div class="tabpane" id="tab-map"><canvas id="fullmap" width="1400" height="900"></canvas></div>
     <div class="tabpane" id="tab-brief" style="display:none"><div id="brief"></div></div>
@@ -183,12 +201,14 @@ body.touch #minimapwrap{width:220px}body.touch #mini{width:220px;height:150px}
       <h3 style="margin-top:26px">Tip</h3><p>On iPad, tap Share → <b>Add to Home Screen</b> to play full-screen.</p></div>
     <div class="tabpane" id="tab-controls" style="display:none"><div class="ctl">
       <b>W A S D</b><span>Move · drive</span><b>Mouse</b><span>Look</span><b>Left click</b><span>Shoot (drive-by with pistol/SMG)</span><b>Right click</b><span>Aim (sniper scopes)</span>
-      <b>F</b><span>Enter · exit · carjack</span><b>Space</b><span>Jump · handbrake drift</span><b>Shift</b><span>Sprint</span><b>Q / E · wheel · 1-8</b><span>Switch weapon</span>
+      <b>F</b><span>Enter · exit · carjack</span><b>Space</b><span>Jump · handbrake drift</span><b>Shift</b><span>Sprint</span><b>Tab</b><span>Weapon wheel</span><b>Q / E · mouse wheel</b><span>Switch weapon</span><b>T</b><span>Sandbox menu (cheats, vehicles, teleport)</span>
       <b>R</b><span>Reload</span><b>G</b><span>Throw grenade</span><b>B</b><span>Radio station</span><b>H</b><span>Horn</span><b>M</b><span>Map</span><b>Enter</b><span>Skip cutscene</span><b>Esc</b><span>Pause</span>
       <b>iPad</b><span>Left half joystick (push to edge to sprint) · right half look · on-screen buttons</span></div></div>
   </div>
   <div class="prow"><button class="mbtn" id="btnResume">RESUME</button><button class="mbtn" id="btnSave">SAVE</button></div>
 </div>
+<div id="sandbox"><div id="sbbox"><div id="sbhead"><b>SANDBOX</b><button id="sbclose">✕</button></div><div id="sbbody" class="scroll"></div></div></div>
+<div id="wheel"><div id="wheelring"></div><div id="wheelcenter"></div></div>
 <div id="shop"><div id="shopbox"><h2>LOCK &amp; LOAD</h2><div id="shoplist" class="scroll"></div><button class="mbtn" id="shopclose">LEAVE</button></div></div>
 <script>/*BUNDLE*/</script>
 </body></html>

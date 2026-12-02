@@ -27,16 +27,16 @@ freeways = [dict(name='I-277 Brookshire Fwy', kind='h', pos=-1000, a=-720, b=720
             dict(name='I-277 / Independence', kind='v', pos=720, a=-1000, b=720, w=28)]
 def pt(lat, lon): return T(lat, lon)
 landmarks = [
- dict(id='crown', name='Crown Tower', kind='crown', h=265, at=pt(35.22750,-80.84255)),
- dict(id='hale', name='Hale Capital Tower', kind='hale', h=201, at=pt(35.22912,-80.84461)),
- dict(id='piedmont', name='Piedmont Power Center', kind='piedmont', h=240, at=pt(35.22356,-80.84693)),
- dict(id='jukebox', name='Jukebox Tower', kind='jukebox', h=179, at=pt(35.22556,-80.84347)),
- dict(id='plaza', name='Carolina Plaza', kind='tower', h=153, at=pt(35.22640,-80.84460)),
- dict(id='arena', name='Trade Street Arena', kind='arena', h=30, at=pt(35.22513,-80.83921)),
- dict(id='stadium', name='Queen City Stadium', kind='stadium', h=40, at=pt(35.22583,-80.85283)),
- dict(id='ballpark', name='Uptown Ballpark', kind='ballpark', h=18, at=pt(35.22843,-80.84878)),
+ dict(id='crown', name='Bank of America Corporate Center', kind='crown', h=265, at=pt(35.22750,-80.84255)),
+ dict(id='hale', name='Truist Center', kind='hale', h=201, at=pt(35.22912,-80.84461)),
+ dict(id='piedmont', name='Duke Energy Center', kind='piedmont', h=240, at=pt(35.22356,-80.84693)),
+ dict(id='jukebox', name='One Wells Fargo Center', kind='jukebox', h=179, at=pt(35.22556,-80.84347)),
+ dict(id='plaza', name='Bank of America Plaza', kind='tower', h=153, at=pt(35.22640,-80.84460)),
+ dict(id='arena', name='Spectrum Center', kind='arena', h=30, at=pt(35.22513,-80.83921)),
+ dict(id='stadium', name='Bank of America Stadium', kind='stadium', h=40, at=pt(35.22583,-80.85283)),
+ dict(id='ballpark', name='Truist Field', kind='ballpark', h=18, at=pt(35.22843,-80.84878)),
  dict(id='bearden', name='Romare Bearden Park', kind='park', at=pt(35.22680,-80.84720)),
- dict(id='transit', name='Transit Center', kind='transit', at=pt(35.22594,-80.84000)),
+ dict(id='transit', name='Charlotte Transportation Center', kind='transit', at=pt(35.22594,-80.84000)),
  dict(id='library', name='Main Library', kind='civic', h=22, at=pt(35.22886,-80.84073)),
 ]
 def load(f): return json.load(open(D+f+'.geojson'))['features']

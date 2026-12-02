@@ -14,10 +14,20 @@ import wRifle from '../assets/wpn_rifle.glb';
 import wSniper from '../assets/wpn_sniper.glb';
 import wRpg from '../assets/wpn_rpg.glb';
 import wGrenade from '../assets/wpn_grenade.glb';
+import tank from '../assets/car_tank.glb';
+import wRevolver from '../assets/wpn_revolver.glb';
+import wAk from '../assets/wpn_ak.glb';
+import wLmg from '../assets/wpn_lmg.glb';
+import wMinigun from '../assets/wpn_minigun.glb';
+import wHeavy from '../assets/wpn_heavysniper.glb';
+import wGl from '../assets/wpn_gl.glb';
+import wHoming from '../assets/wpn_homing.glb';
+import wBat from '../assets/wpn_bat.glb';
+import wMolotov from '../assets/wpn_molotov.glb';
 
 export const A = { cars: {}, weapons: {} };
-const CARS = { sedan, coupe, suv, pickup, police, van };
-const WPNS = { pistol: wPistol, smg: wSmg, shotgun: wShotgun, rifle: wRifle, sniper: wSniper, rpg: wRpg, grenade: wGrenade };
+const CARS = { sedan, coupe, suv, pickup, police, van, tank };
+const WPNS = { pistol: wPistol, smg: wSmg, shotgun: wShotgun, rifle: wRifle, sniper: wSniper, rpg: wRpg, grenade: wGrenade, revolver: wRevolver, ak: wAk, lmg: wLmg, minigun: wMinigun, heavysniper: wHeavy, gl: wGl, homing: wHoming, bat: wBat, molotov: wMolotov };
 
 // material name -> kind id used by the car shader
 const KIND = { Paint: 1, Paint2: 2, Glass: 3, LightF: 4, LightR: 5, SirenR: 6, SirenB: 7, Chrome: 8, Rim: 8 };
@@ -73,10 +83,14 @@ async function loadCar(name, buf) {
   const gl = await parse(buf);
   const root = gl.scene; root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  const body = [], wheels = {};
+  const body = [], wheels = {}, tur = [], bar = [];
+  let turretNode = null, barrelNode = null;
+  root.traverse(o => { if (o.name === 'turret') turretNode = o; if (o.name === 'barrel') barrelNode = o; });
   root.traverse(o => {
     if (!o.isMesh) return;
-    let p = o, wheel = null; while (p) { if (/^wheel_/.test(p.name)) { wheel = p; break; } p = p.parent; }
+    let p = o, wheel = null, inBar = false, inTur = false; while (p) { if (/^wheel_/.test(p.name)) { wheel = p; break; } if (p === barrelNode) inBar = true; if (p === turretNode) inTur = true; p = p.parent; }
+    if (inBar) { bar.push(bake(o, new THREE.Matrix4().copy(barrelNode.matrixWorld).invert().multiply(o.matrixWorld))); return; }
+    if (inTur) { tur.push(bake(o, new THREE.Matrix4().copy(turretNode.matrixWorld).invert().multiply(o.matrixWorld))); return; }
     if (wheel) {
       const wi = new THREE.Matrix4().copy(wheel.matrixWorld).invert();
       (wheels[wheel.name] = wheels[wheel.name] || { parts: [], pos: new THREE.Vector3().setFromMatrixPosition(wheel.matrixWorld).applyMatrix4(inv) }).parts.push(bake(o, wi.multiply(o.matrixWorld)));
@@ -86,6 +100,12 @@ async function loadCar(name, buf) {
   const wl = Object.entries(wheels).map(([n, w]) => ({ name: n, pos: w.pos, geo: mergeGeometries(w.parts) }));
   const bb = bodyGeo.boundingBox;
   A.cars[name] = { body: bodyGeo, wheels: wl, len: bb.max.z - bb.min.z, wid: bb.max.x - bb.min.x, hgt: bb.max.y };
+  if (turretNode) {
+    const tp = new THREE.Vector3().setFromMatrixPosition(turretNode.matrixWorld).applyMatrix4(inv);
+    const bp = new THREE.Vector3().setFromMatrixPosition(barrelNode.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(turretNode.matrixWorld).invert());
+    A.cars[name].turret = { geo: mergeGeometries(tur), pos: tp, barrel: { geo: mergeGeometries(bar), pos: bp } };
+    A.cars[name].hgt = 3.2;
+  }
 }
 async function loadWeapon(name, buf) {
   const gl = await parse(buf); gl.scene.updateMatrixWorld(true);
